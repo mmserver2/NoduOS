@@ -1,4 +1,4 @@
-Mapa de Módulos: NoduOS
+Mapa de Módulos: NodeOS
 SaaS Modular de Gestão de Espaços e Segurança Unificada
 Versão: 2.9
 Status: Base oficial atualizada com Blueprint Técnico da Aplicação, DEC-198, referência Git canônica pré-runtime e documentos técnicos raiz 00 a 13
@@ -15,7 +15,7 @@ Regra de proteção:
 O chat conversa. O documento manda.
 
 1.1 Identidade oficial do produto
-Nome oficial do app e do projeto: NoduOS.
+Nome oficial do app e do projeto: NodeOS.
 
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
@@ -29,7 +29,7 @@ Identidade visual oficial inicial:
 - Direção de marca: conexão, acesso, automação, inteligência e eficiência.
 
 Regra de uso:
-Todos os módulos devem referenciar o produto como NoduOS quando citarem o app, o projeto ou a plataforma oficial.
+Todos os módulos devem referenciar o produto como NodeOS quando citarem o app, o projeto ou a plataforma oficial.
 
 2. Regra principal
 Todo módulo deve declarar:
@@ -175,7 +175,7 @@ permanece no módulo dono.
 Status: Aprovado.
 
 Objetivo
-Representar o domínio oficial de governança superior da plataforma NoduOS, permitindo que o dono da plataforma governe limites superiores de parceiros, módulos, planos comerciais, licenças comerciais, white-label, marketplace, integrações globais, políticas administrativas e visões globais autorizadas, sem substituir o Core Platform nem executar regra operacional de módulos donos.
+Representar o domínio oficial de governança superior da plataforma NodeOS, permitindo que o dono da plataforma governe limites superiores de parceiros, módulos, planos comerciais, licenças comerciais, white-label, marketplace, integrações globais, políticas administrativas e visões globais autorizadas, sem substituir o Core Platform nem executar regra operacional de módulos donos.
 
 Usuários
 - Master Admin.
@@ -4734,7 +4734,7 @@ BI analisa. Módulo dono informa. Core autoriza. Segurança protege. Auditoria r
 Status: Aprovado.
 
 Objetivo:
-Representar o domínio oficial de identidade visual autorizada do NoduOS, permitindo tema, marca, logo, cores, paleta, tipografia, ícones, favicon, domínio customizado, subdomínio, assets, templates visuais, preview, publicação, rollback, fallback e experiência visual customizada por Master, Parceiro ou Organização, sempre dentro de tenant, contexto, escopo, licença, feature flag, permissão e AuthorizationDecision do Core Platform.
+Representar o domínio oficial de identidade visual autorizada do NodeOS, permitindo tema, marca, logo, cores, paleta, tipografia, ícones, favicon, domínio customizado, subdomínio, assets, templates visuais, preview, publicação, rollback, fallback e experiência visual customizada por Master, Parceiro ou Organização, sempre dentro de tenant, contexto, escopo, licença, feature flag, permissão e AuthorizationDecision do Core Platform.
 
 Usuários que acessam:
 - Master.
@@ -4804,7 +4804,7 @@ O que não faz:
 - Não permite domínio sem validação.
 - Não permite certificado sem referência segura.
 - Não permite asset ou template inseguro.
-- Não sobrescreve NoduOS como nome oficial raiz.
+- Não sobrescreve NodeOS como nome oficial raiz.
 
 Eventos publicados:
 - WhiteLabelProfileCreated.
@@ -6270,7 +6270,7 @@ Para evitar quebras quando os módulos forem produzidos, todo módulo deve obede
 9. Próxima etapa recomendada
 Próxima etapa recomendada: Detalhamento de SecretReference.
 
-Motivo: após consolidar Master, todos os módulos principais do NoduOS ficam planejados e registrados na raiz. O próximo trabalho deve revisar a arquitetura inteira, validar fronteiras cruzadas, alinhar versões, limpar duplicidades e preparar a base para contratos, eventos, APIs, banco de dados e telas.
+Motivo: após consolidar Master, todos os módulos principais do NodeOS ficam planejados e registrados na raiz. O próximo trabalho deve revisar a arquitetura inteira, validar fronteiras cruzadas, alinhar versões, limpar duplicidades e preparar a base para contratos, eventos, APIs, banco de dados e telas.
 
 A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOES_OFICIAIS.md indicar outra última DEC.
 
@@ -6279,19 +6279,19 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 O mapa de módulos impede que a plataforma vire um labirinto. Cada módulo tem fronteira, missão, contrato e blindagem de produção.
 
 
-10. Atualização consolidada: nome oficial NoduOS
+10. Atualização consolidada: nome oficial NodeOS
 Status: Aprovado.
 
-Esta atualização registra NoduOS como nome oficial do app e do projeto.
+Esta atualização registra NodeOS como nome oficial do app e do projeto.
 
 Impacto no Mapa de Módulos:
-- Todos os módulos passam a pertencer oficialmente ao produto NoduOS.
+- Todos os módulos passam a pertencer oficialmente ao produto NodeOS.
 - A descrição “SaaS Modular de Gestão de Espaços e Segurança Unificada” permanece como subtítulo funcional.
 - Building OS Modular Platform permanece como conceito técnico e categoria arquitetural.
 - A identidade visual oficial inicial fica associada ao conceito “Conexão que impulsiona” e à paleta #1F2937, #00A37A e #F1F3F5.
 
 Decisão aplicada:
-- DEC-154: Nome oficial do projeto e aplicativo como NoduOS.
+- DEC-154: Nome oficial do projeto e aplicativo como NodeOS.
 
 Próxima decisão nova na raiz atual:
 - DEC-184.
@@ -6299,7 +6299,7 @@ Próxima decisão nova na raiz atual:
 
 # Atualização consolidada: Relatórios / BI
 
-Relatórios / BI é o domínio analítico oficial do NoduOS.
+Relatórios / BI é o domínio analítico oficial do NodeOS.
 
 Ele cria e gerencia dashboards, widgets, indicadores, KPIs, relatórios, templates, filtros, consultas agregadas, snapshots, exportações autorizadas, agendamentos de relatório, compartilhamentos, logs de visualização, logs de exportação, insights e anomalias analíticas.
 
@@ -6336,7 +6336,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # Atualização consolidada: Master
 
-Master representa o domínio oficial de governança superior da plataforma NoduOS.
+Master representa o domínio oficial de governança superior da plataforma NodeOS.
 
 Ele governa limites superiores, políticas administrativas, parceiros, módulos, planos comerciais, licenças comerciais, white-label, marketplace, integrações globais e visões administrativas autorizadas, sem substituir o Core Platform nem executar regra operacional de módulos donos.
 
@@ -6369,7 +6369,7 @@ Status: Aprovado para uso como raiz consolidada.
 Data: 2026-06-25
 Decisões aplicadas: DEC-179 a DEC-183.
 
-Esta atualização encerra a etapa de revisão geral da raiz do NoduOS e consolida os ajustes necessários para que a plataforma avance para contratos, eventos, APIs, telas, banco de dados e modelagem técnica sem perder modularidade.
+Esta atualização encerra a etapa de revisão geral da raiz do NodeOS e consolida os ajustes necessários para que a plataforma avance para contratos, eventos, APIs, telas, banco de dados e modelagem técnica sem perder modularidade.
 
 Regra central preservada:
 
@@ -6495,7 +6495,7 @@ Versão base dos contratos: v1
 Próxima DEC livre: DEC-199
 
 Objetivo
-Definir, por contrato público do NoduOS, quem pode chamar ou consumir, em qual perfil, escopo, tenant, contexto, recurso, permissão conceitual e sob quais exigências de AuthorizationDecision, Segurança e LGPD, auditoria, idempotência, sensibilidade, mascaramento, retenção e fail-closed.
+Definir, por contrato público do NodeOS, quem pode chamar ou consumir, em qual perfil, escopo, tenant, contexto, recurso, permissão conceitual e sob quais exigências de AuthorizationDecision, Segurança e LGPD, auditoria, idempotência, sensibilidade, mascaramento, retenção e fail-closed.
 
 Responsabilidades da matriz
 - Amarrar contrato público a perfil autorizado.
@@ -6546,7 +6546,7 @@ Versão base dos contratos: v1
 Próxima DEC livre: DEC-192
 
 Objetivo
-Definir, por contrato público do NoduOS, quais categorias de dados são permitidas, proibidas, mascaradas, referenciadas, retidas, expurgadas, anonimizadas, auditadas ou bloqueadas por fail-closed.
+Definir, por contrato público do NodeOS, quais categorias de dados são permitidas, proibidas, mascaradas, referenciadas, retidas, expurgadas, anonimizadas, auditadas ou bloqueadas por fail-closed.
 
 Responsabilidades da matriz
 - Declarar dados permitidos e proibidos por contrato.
@@ -6579,7 +6579,7 @@ Próxima etapa recomendada: Detalhamento de SecretReference.
 
 Status: aprovado e consolidado.
 
-O arquivo `08_DETALHAMENTO_EVENTENVELOPE_V1.md` passa a compor a raiz técnica do NoduOS como padrão oficial de eventos entre módulos.
+O arquivo `08_DETALHAMENTO_EVENTENVELOPE_V1.md` passa a compor a raiz técnica do NodeOS como padrão oficial de eventos entre módulos.
 
 Aplicação obrigatória:
 
@@ -6804,7 +6804,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -6817,7 +6817,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

@@ -1,6 +1,6 @@
 # CANVA FINAL - MATRIZ TÉCNICA DE DADOS SENSÍVEIS POR CONTRATO NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -2082,7 +2082,7 @@ Governança técnica de dados sensíveis por contrato público.
 
 ## Decisão
 
-O NoduOS passa a adotar a Matriz Técnica de Dados Sensíveis por Contrato como artefato técnico oficial complementar ao Catálogo de Contratos Públicos e à Matriz Técnica de Permissões por Contrato.
+O NodeOS passa a adotar a Matriz Técnica de Dados Sensíveis por Contrato como artefato técnico oficial complementar ao Catálogo de Contratos Públicos e à Matriz Técnica de Permissões por Contrato.
 
 A matriz define, por contrato público, dados permitidos, dados proibidos, dados que devem trafegar por ResourceReference, EvidenceReference ou SecretReference, dados que exigem máscara, consentimento, finalidade, base legal ou política de Segurança e LGPD, retenção, descarte, anonimização, expurgo, AuthorizationDecision, auditoria de visualização, auditoria de exportação e comportamento fail-closed.
 
@@ -2115,7 +2115,7 @@ Adicionar na seção de Segurança/LGPD e na área de contratos públicos:
 ```text
 # Atualização consolidada: Matriz Técnica de Dados Sensíveis por Contrato
 
-O NoduOS passa a adotar a Matriz Técnica de Dados Sensíveis por Contrato como documento técnico oficial complementar da raiz.
+O NodeOS passa a adotar a Matriz Técnica de Dados Sensíveis por Contrato como documento técnico oficial complementar da raiz.
 
 Arquivo técnico raiz:
 
@@ -2192,7 +2192,7 @@ Adicionar prompt padrão:
 ```text
 # Prompt para revisar dados sensíveis por contrato
 
-Revise o contrato público abaixo conforme a Matriz Técnica de Dados Sensíveis por Contrato do NoduOS.
+Revise o contrato público abaixo conforme a Matriz Técnica de Dados Sensíveis por Contrato do NodeOS.
 
 Verifique:
 
@@ -2584,7 +2584,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -2597,7 +2597,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

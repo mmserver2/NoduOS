@@ -189,7 +189,7 @@ if (suspiciousSecretFiles.length) {
   fail(`possível segredo bruto textual encontrado: ${suspiciousSecretFiles[0]}`);
 }
 
-ok('invariantes estruturais do NoduOS preservadas');
+ok('invariantes estruturais do NodeOS preservadas');
 ok('Core Platform continua estrutural');
 ok('apps continuam sem endpoint/worker funcional');
 ok('módulos comerciais continuam ausentes');

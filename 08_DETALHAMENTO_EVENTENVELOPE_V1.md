@@ -1,6 +1,6 @@
 # CANVA FINAL - DETALHAMENTO DE EVENTENVELOPE V1 NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -41,13 +41,13 @@ Ajustes consolidados:
 
 Resultado:
 
-O EventEnvelope v1 fica tratado como padrão transversal oficial dos eventos do NoduOS, preservando modularidade, contratos versionados, minimização de payload, rastreabilidade, LGPD, auditoria e fail-closed.
+O EventEnvelope v1 fica tratado como padrão transversal oficial dos eventos do NodeOS, preservando modularidade, contratos versionados, minimização de payload, rastreabilidade, LGPD, auditoria e fail-closed.
 
 ---
 
 ## 1. Objetivo do EventEnvelope v1
 
-O EventEnvelope v1 é o padrão conceitual obrigatório para transportar eventos entre módulos do NoduOS sem quebrar modularidade, sem invadir domínio de outro módulo e sem expor dado sensível indevido.
+O EventEnvelope v1 é o padrão conceitual obrigatório para transportar eventos entre módulos do NodeOS sem quebrar modularidade, sem invadir domínio de outro módulo e sem expor dado sensível indevido.
 
 Ele transforma as regras já aprovadas de contratos públicos, permissões por contrato, dados sensíveis, auditoria, LGPD, outbox, inbox, deduplicação, retry, dead-letter, quarentena, versionamento e fail-closed em uma moldura única para eventos internos, webhooks autorizados, integrações normalizadas e read models derivados.
 
@@ -113,7 +113,7 @@ Regra de governança: o chat conversa. O documento manda.
 
 ## 5. Definição oficial de EventEnvelope v1
 
-EventEnvelope v1 é o envelope padronizado de evento do NoduOS. Ele envolve o payload mínimo do evento com metadados obrigatórios de contrato, versão, módulo dono, módulo produtor, tenant, contexto, ator, recurso, política, sensibilidade, auditoria, correlação, causalidade, compatibilidade e falha.
+EventEnvelope v1 é o envelope padronizado de evento do NodeOS. Ele envolve o payload mínimo do evento com metadados obrigatórios de contrato, versão, módulo dono, módulo produtor, tenant, contexto, ator, recurso, política, sensibilidade, auditoria, correlação, causalidade, compatibilidade e falha.
 
 Ele não é o payload de domínio completo. Ele não é banco compartilhado. Ele não é comando. Ele não é autorização nova. Ele não substitui contrato público, AuthorizationDecision, ResourceReference, EvidenceReference, SecretReference, read model ou API interna.
 
@@ -2025,7 +2025,7 @@ Data: 2026-06-27.
 
 Adicionar em seção de comunicação entre módulos:
 
-> Todo evento intermodular do NoduOS deve usar EventEnvelope v1. Evento comunica fato ou solicitação registrada, não executa comando, não cria autorização nova, não transfere domínio e não transporta payload bruto quando referência, máscara ou minimização bastar.
+> Todo evento intermodular do NodeOS deve usar EventEnvelope v1. Evento comunica fato ou solicitação registrada, não executa comando, não cria autorização nova, não transfere domínio e não transporta payload bruto quando referência, máscara ou minimização bastar.
 
 ## 61. Atualização consolidada para 01_MAPA_DE_MODULOS.md
 
@@ -2148,7 +2148,7 @@ Aplicações para atualização da raiz:
 
 Resumo final:
 
-EventEnvelope v1 fica definido como o sabre de contenção dos eventos do NoduOS: cada evento atravessa a plataforma com identidade, contrato, contexto, finalidade, rastreabilidade e carga mínima, sem virar comando, sem virar banco compartilhado e sem carregar segredos da Estrela da Morte no bolso. ✨
+EventEnvelope v1 fica definido como o sabre de contenção dos eventos do NodeOS: cada evento atravessa a plataforma com identidade, contrato, contexto, finalidade, rastreabilidade e carga mínima, sem virar comando, sem virar banco compartilhado e sem carregar segredos da Estrela da Morte no bolso. ✨
 
 
 ---
@@ -2360,7 +2360,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -2373,7 +2373,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

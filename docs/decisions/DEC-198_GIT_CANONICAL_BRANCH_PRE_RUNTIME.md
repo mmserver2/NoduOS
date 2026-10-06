@@ -2,17 +2,17 @@
 
 ## Tema
 
-Referência Git canônica do NoduOS após divergência detectada entre o repositório local oficial e o `origin/main` remoto.
+Referência Git canônica do NodeOS após divergência detectada entre o repositório local oficial e o `origin/main` remoto.
 
 ## Decisão
 
-A partir desta decisão, o estado oficial do NoduOS para continuidade técnica pré-runtime passa a ser a branch remota:
+A partir desta decisão, o estado oficial do NodeOS para continuidade técnica pré-runtime passa a ser a branch remota:
 
 ```text
 official/pre-runtime-foundation-v1
 ```
 
-O `origin/main` remoto **não deve ser usado como referência oficial do NoduOS neste momento**, pois contém histórico divergente, sem ancestral comum com a linha local auditada, e preserva conteúdo anterior não consolidado pela raiz atual.
+O `origin/main` remoto **não deve ser usado como referência oficial do NodeOS neste momento**, pois contém histórico divergente, sem ancestral comum com a linha local auditada, e preserva conteúdo anterior não consolidado pela raiz atual.
 
 ## Base técnica da decisão
 
@@ -42,7 +42,7 @@ Para preservar auditabilidade, evitar perda de histórico remoto, evitar sobresc
 ## Regra oficial
 
 ```text
-Enquanto origin/main estiver divergente, a branch oficial do NoduOS é official/pre-runtime-foundation-v1.
+Enquanto origin/main estiver divergente, a branch oficial do NodeOS é official/pre-runtime-foundation-v1.
 origin/main é histórico remoto preservado, não trilho canônico de programação.
 Nenhum pull, merge, rebase ou force push sobre origin/main sem decisão e bloco próprios.
 ```

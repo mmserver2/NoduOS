@@ -1,6 +1,6 @@
 # 04_PROMPTS_DE_TRABALHO.md
 
-# Prompts de Trabalho: NoduOS
+# Prompts de Trabalho: NodeOS
 
 SaaS Modular de Gestão de Espaços e Segurança Unificada
 
@@ -57,7 +57,7 @@ Regra curta:
 
 # 2.2 Identidade oficial de projeto e aplicativo
 
-Nome oficial: NoduOS.
+Nome oficial: NodeOS.
 
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
@@ -65,7 +65,7 @@ Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 
 Regra obrigatória para prompts:
 
-- Todo prompt inicial deve tratar o projeto como NoduOS.
+- Todo prompt inicial deve tratar o projeto como NodeOS.
 - A descrição “SaaS Modular de Gestão de Espaços e Segurança Unificada” deve ser mantida como subtítulo funcional.
 - Building OS pode ser citado como conceito técnico, mas não como nome oficial.
 - A identidade visual oficial inicial usa o conceito “Conexão que impulsiona” e a paleta #1F2937, #00A37A e #F1F3F5.
@@ -73,7 +73,7 @@ Regra obrigatória para prompts:
 
 Decisão relacionada:
 
-- DEC-154: Nome oficial do projeto e aplicativo como NoduOS.
+- DEC-154: Nome oficial do projeto e aplicativo como NodeOS.
 
 ---
 
@@ -82,7 +82,7 @@ Decisão relacionada:
 Use este prompt no início de qualquer nova conversa do projeto:
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Antes de responder, considere os documentos centrais do projeto como fonte oficial:
 
@@ -672,7 +672,7 @@ Entregue:
 Use quando abrir novo chat e quiser continuar um assunto anterior:
 
 ```text
-Estou continuando um assunto do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estou continuando um assunto do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Considere os documentos centrais como fonte oficial.
 
@@ -734,7 +734,7 @@ Separe claramente:
 Use quando for revisar, planejar ou discutir o módulo Organizações:
 
 ```text
-Estamos trabalhando no módulo Organizações do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Organizações do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -894,7 +894,7 @@ Core cria contexto e autoriza. Parceiro implanta e administra dentro do escopo. 
 Use quando for revisar, planejar ou discutir o módulo Parceiros:
 
 ```text
-Estamos trabalhando no módulo Parceiros do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Parceiros do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -1015,7 +1015,7 @@ Agora execute a tarefa solicitada sem violar essa fronteira.
 Use quando for revisar, planejar ou discutir o módulo Gateway Local / Mikrotik / Tunnel:
 
 ```text
-Estamos trabalhando no módulo Gateway Local / Mikrotik / Tunnel do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Gateway Local / Mikrotik / Tunnel do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -1149,7 +1149,7 @@ Agora corrija a resposta sem criar acoplamento.
 Use quando for revisar, planejar ou discutir o módulo Controle de Acesso:
 
 ```text
-Estamos trabalhando no módulo Controle de Acesso do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Controle de Acesso do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -1307,7 +1307,7 @@ A fronteira protege a plataforma. O acoplamento seduz. O documento mantém o sab
 Use quando for revisar, planejar ou discutir o módulo Dispositivos:
 
 ```text
-Estamos trabalhando no módulo Dispositivos do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Dispositivos do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -1465,7 +1465,7 @@ A fronteira protege a plataforma. O acoplamento seduz. O documento mantém o sab
 Use quando for revisar, planejar ou discutir o módulo Câmeras / VMS:
 
 ```text
-Estamos trabalhando no módulo Câmeras / VMS do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Câmeras / VMS do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -1620,7 +1620,7 @@ Se o usuário decidir resolver mesmo assim neste chat, avance sem perder a rastr
 Use quando for revisar, planejar ou discutir o módulo Alarmes:
 
 ```text
-Estamos trabalhando no módulo Alarmes do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Alarmes do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -1783,7 +1783,7 @@ Agora corrija a resposta sem criar acoplamento.
 Use quando for revisar, planejar ou discutir o módulo Financeiro:
 
 ```text
-Estamos trabalhando no módulo Financeiro do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Financeiro do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -1933,7 +1933,7 @@ Agora corrija a resposta sem criar acoplamento.
 Use quando for revisar, planejar ou discutir o módulo Convites e Visitantes:
 
 ```text
-Estamos trabalhando no módulo Convites e Visitantes do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Convites e Visitantes do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -2089,7 +2089,7 @@ Agora corrija a resposta sem criar acoplamento.
 Após Convites e Visitantes, o próximo módulo recomendado é Tickets.
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente ao módulo Tickets.
 
@@ -2109,7 +2109,7 @@ Não avance para o planejamento completo antes de resolver a fronteira.
 Use quando for revisar, planejar ou discutir o módulo Tickets:
 
 ```text
-Estamos trabalhando no módulo Tickets do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Tickets do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -2211,7 +2211,7 @@ Agora execute a tarefa solicitada sem violar essa fronteira.
 Use quando for revisar, planejar ou discutir o módulo Mural Informativo:
 
 ```text
-Estamos trabalhando no módulo Mural Informativo do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Mural Informativo do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -2349,7 +2349,7 @@ Agora corrija a resposta sem criar acoplamento.
 Após Mural Informativo, o próximo módulo recomendado é Notificações.
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente ao módulo Notificações.
 
@@ -2369,7 +2369,7 @@ Não avance para o planejamento completo antes de resolver a fronteira.
 Use quando for revisar, planejar ou discutir o módulo Notificações:
 
 ```text
-Estamos trabalhando no módulo Notificações do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Notificações do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -2525,7 +2525,7 @@ Status: concluído e consolidado nesta atualização.
 Use quando for revisar, planejar ou discutir o módulo Automações:
 
 ```text
-Estamos trabalhando no módulo Automações do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Automações do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -2683,7 +2683,7 @@ Marketplace disponibiliza conectores. Módulo dono usa por contrato. Core autori
 Use quando for revisar, planejar ou discutir o módulo Marketplace de Integrações:
 
 ```text
-Estamos trabalhando no módulo Marketplace de Integrações do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Marketplace de Integrações do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -2848,7 +2848,7 @@ Core registra trilha base. Módulos publicam eventos auditáveis. Auditoria e Co
 Use quando for revisar, planejar ou discutir o módulo Auditoria e Compliance:
 
 ```text
-Estamos trabalhando no módulo Auditoria e Compliance do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Auditoria e Compliance do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -2971,7 +2971,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 Use quando for revisar, planejar ou discutir o módulo Segurança e LGPD:
 
 ```text
-Estamos trabalhando no módulo Segurança e LGPD do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Segurança e LGPD do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -3043,7 +3043,7 @@ Agora corrija sem criar acoplamento.
 Use quando for revisar, planejar ou discutir o módulo Suporte e Operação:
 
 ```text
-Estamos trabalhando no módulo Suporte e Operação do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Suporte e Operação do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -3132,7 +3132,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 Use quando for revisar, planejar ou discutir o módulo Reservas:
 
 ```text
-Estamos trabalhando no módulo Reservas do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Reservas do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -3222,13 +3222,13 @@ BI analisa. Módulo dono informa. Core autoriza. Segurança protege. Auditoria r
 A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOES_OFICIAIS.md indicar outra última DEC.
 
 
-# 63. Atualização consolidada: identidade oficial NoduOS
+# 63. Atualização consolidada: identidade oficial NodeOS
 
-Esta atualização registra NoduOS como nome oficial do app e do projeto.
+Esta atualização registra NodeOS como nome oficial do app e do projeto.
 
 Regras para próximos chats:
 
-- Use “NoduOS” como nome oficial.
+- Use “NodeOS” como nome oficial.
 - Mantenha “SaaS Modular de Gestão de Espaços e Segurança Unificada” como descrição funcional.
 - Use “Building OS” apenas como conceito técnico.
 - Preserve a identidade visual inicial: “Conexão que impulsiona”, #1F2937, #00A37A e #F1F3F5.
@@ -3245,7 +3245,7 @@ Histórico: Master já foi o próximo módulo recomendado e agora está consolid
 Use quando for revisar, planejar ou discutir o módulo Relatórios / BI:
 
 ```text
-Estamos trabalhando no módulo Relatórios / BI do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Relatórios / BI do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -3321,7 +3321,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # 70. Prompt específico para fronteira de White-label
 
-Estamos trabalhando no módulo White-label do projeto NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
+Estamos trabalhando no módulo White-label do projeto NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
 Fronteira oficial aprovada:
 
@@ -3337,7 +3337,7 @@ Regras obrigatórias:
 - Segurança e LGPD protege.
 - Auditoria registra.
 - Módulo dono executa.
-- NoduOS permanece nome oficial raiz.
+- NodeOS permanece nome oficial raiz.
 - Tema não concede permissão.
 - Template visual não executa regra.
 - Domínio customizado exige validação.
@@ -3362,7 +3362,7 @@ A resposta anterior violou a fronteira oficial de White-label.
 Reescreva corrigindo obrigatoriamente os pontos abaixo:
 
 1. White-label representa apenas o domínio oficial de identidade visual autorizada.
-2. NoduOS permanece o nome oficial raiz do app, do projeto, da documentação, da arquitetura e das decisões centrais.
+2. NodeOS permanece o nome oficial raiz do app, do projeto, da documentação, da arquitetura e das decisões centrais.
 3. White-label pode exibir marca comercial por parceiro ou organização somente dentro do contexto autorizado.
 4. Tenant, Context, UserAccount, PermissionGrant, License, FeatureFlag e AuthorizationDecision pertencem ao Core Platform.
 5. White-label não altera regra de negócio, herança operacional, licença, plano, módulo ativo, recurso, permissão ou dado operacional.
@@ -3408,7 +3408,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 Use quando for revisar, planejar ou discutir o módulo Master:
 
 ```text
-Estamos trabalhando no módulo Master do projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no módulo Master do projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Use obrigatoriamente os documentos centrais como fonte oficial:
 
@@ -3420,7 +3420,7 @@ Use obrigatoriamente os documentos centrais como fonte oficial:
 
 Fronteira oficial aprovada:
 
-Master representa o domínio oficial de governança superior da plataforma NoduOS.
+Master representa o domínio oficial de governança superior da plataforma NodeOS.
 
 Master governa limites superiores, políticas administrativas, parceiros, módulos, planos comerciais, licenças comerciais, white-label, marketplace, integrações globais e visões administrativas autorizadas.
 
@@ -3466,7 +3466,7 @@ A resposta anterior violou a fronteira oficial de Master.
 
 Reescreva corrigindo obrigatoriamente os pontos abaixo:
 
-1. Master representa o domínio oficial de governança superior da plataforma NoduOS.
+1. Master representa o domínio oficial de governança superior da plataforma NodeOS.
 2. Master governa limites, políticas e liberações superiores.
 3. Tenant, Context, UserAccount, PermissionGrant, InheritanceGrant, AuthorizationDecision, License técnica, FeatureFlag técnica, ModuleRegistry, AuditLog base e Event bus pertencem ao Core Platform.
 4. Master não substitui Core Platform.
@@ -3508,7 +3508,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 Use quando a raiz do projeto precisar ser revisada, consolidada ou auditada antes de modelagem técnica:
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Esta etapa é uma Revisão Geral de Consolidação da Arquitetura, não um novo módulo.
 
@@ -3563,7 +3563,7 @@ Reescreva sem criar acoplamento.
 # 78. Prompt para Matriz de Ownership antes da modelagem técnica
 
 ```text
-Crie a matriz de ownership técnico para o NoduOS antes da modelagem de banco, APIs, eventos ou telas.
+Crie a matriz de ownership técnico para o NodeOS antes da modelagem de banco, APIs, eventos ou telas.
 
 Para cada entidade, contrato, comando, evento, webhook, read model, evidência, credencial, política e log, informe:
 
@@ -3596,7 +3596,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 # 80. Prompt específico para Catálogo de Contratos Públicos
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente ao Catálogo de Contratos Públicos.
 
@@ -3640,7 +3640,7 @@ Entregue o resultado em Markdown limpo, com diagnóstico, correções recomendad
 # 81. Prompt para Matriz Técnica de Permissões por Contrato
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente à Matriz Técnica de Permissões por Contrato.
 
@@ -3681,7 +3681,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 # 83. Prompt para Matriz Técnica de Dados Sensíveis por Contrato
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente à Matriz Técnica de Dados Sensíveis por Contrato.
 
@@ -3763,7 +3763,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 # 85. Prompt para Detalhamento de EventEnvelope v1
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente à etapa:
 
@@ -3781,7 +3781,7 @@ Use obrigatoriamente os documentos centrais e técnicos do projeto como fonte of
 8. 07_MATRIZ_TECNICA_DADOS_SENSIVEIS_POR_CONTRATO.md
 
 Objetivo:
-Detalhar o padrão oficial EventEnvelope v1 do NoduOS para eventos internos, eventos de fato ocorrido, eventos de solicitação registrada, integração com outbox/inbox, deduplicação, retry, dead-letter, correlação, causalidade, auditoria, sensibilidade, LGPD e compatibilidade.
+Detalhar o padrão oficial EventEnvelope v1 do NodeOS para eventos internos, eventos de fato ocorrido, eventos de solicitação registrada, integração com outbox/inbox, deduplicação, retry, dead-letter, correlação, causalidade, auditoria, sensibilidade, LGPD e compatibilidade.
 
 Estado atual da raiz:
 - O Catálogo de Contratos Públicos foi consolidado.
@@ -3849,7 +3849,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 Use este prompt em novo chat quando for detalhar EvidenceReference:
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente à etapa:
 
@@ -3876,7 +3876,7 @@ Estado atual da raiz:
 
 Objetivo:
 
-Criar o detalhamento oficial do EvidenceReference do NoduOS, definindo como evidências, vídeos, imagens, snapshots, clips, anexos probatórios, documentos probatórios, eventos de acesso, alarmes, tickets, suporte, auditoria, cadeia de custódia e exportações devem ser referenciados sem transportar bruto indevido.
+Criar o detalhamento oficial do EvidenceReference do NodeOS, definindo como evidências, vídeos, imagens, snapshots, clips, anexos probatórios, documentos probatórios, eventos de acesso, alarmes, tickets, suporte, auditoria, cadeia de custódia e exportações devem ser referenciados sem transportar bruto indevido.
 
 Regras obrigatórias:
 
@@ -3914,7 +3914,7 @@ A próxima decisão nova deve começar em DEC-195, salvo se o arquivo `03_DECISO
 Use este prompt em novo chat quando for detalhar SecretReference:
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente à etapa:
 
@@ -3935,7 +3935,7 @@ Use obrigatoriamente os documentos centrais e técnicos do projeto como fonte of
 
 Contexto oficial atual:
 
-- Nome oficial: NoduOS.
+- Nome oficial: NodeOS.
 - Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada.
 - Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados.
 - Regra central: Política influencia. Core decide. Módulo dono executa. Auditoria registra.
@@ -3947,7 +3947,7 @@ Contexto oficial atual:
 
 Objetivo:
 
-Criar o detalhamento oficial do SecretReference v1 do NoduOS, definindo como segredos, tokens, chaves, certificados, credenciais de gateway, credenciais de dispositivo, credenciais de conector, segredo de webhook, assinatura, client secret, material criptográfico e credenciais de provedor devem ser referenciados sem transportar segredo bruto.
+Criar o detalhamento oficial do SecretReference v1 do NodeOS, definindo como segredos, tokens, chaves, certificados, credenciais de gateway, credenciais de dispositivo, credenciais de conector, segredo de webhook, assinatura, client secret, material criptográfico e credenciais de provedor devem ser referenciados sem transportar segredo bruto.
 
 Regras obrigatórias:
 
@@ -4043,7 +4043,7 @@ A raiz passa a estar atualizada com o Detalhamento de SecretReference v1 e pront
 Use este prompt em novo chat exclusivo para a próxima etapa:
 
 ```text
-Estamos trabalhando no projeto "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
+Estamos trabalhando no projeto "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada".
 
 Este chat será dedicado exclusivamente à etapa:
 
@@ -4193,7 +4193,7 @@ Regras obrigatórias para próximos prompts técnicos:
 # Prompt oficial - próxima etapa: Blueprint técnico da aplicação
 
 ```text
-Estamos trabalhando no projeto NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
+Estamos trabalhando no projeto NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
 Use obrigatoriamente os documentos centrais atualizados como fonte oficial:
 
@@ -4311,7 +4311,7 @@ Próxima etapa recomendada: Programação inicial do Core Platform orientada pel
 ## Prompt oficial - programação orientada pelo Blueprint técnico
 
 ```text
-Estamos trabalhando no projeto NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
+Estamos trabalhando no projeto NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
 Use obrigatoriamente os documentos centrais atualizados como fonte oficial, especialmente:
 
@@ -4387,7 +4387,7 @@ Comece pelo Core Platform, pois ele autentica, contextualiza, autoriza, licencia
 
 # Atualização de prompts de trabalho: DEC-198 - Referência Git canônica pré-runtime
 
-A partir da DEC-198, qualquer novo chat operacional, auditoria técnica, payload de programação ou bloco de execução do NoduOS deve considerar como referência Git oficial:
+A partir da DEC-198, qualquer novo chat operacional, auditoria técnica, payload de programação ou bloco de execução do NodeOS deve considerar como referência Git oficial:
 
 ```text
 official/pre-runtime-foundation-v1
@@ -4432,7 +4432,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -4445,7 +4445,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

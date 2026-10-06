@@ -49,7 +49,7 @@ function App() {
     allowedRoutes[0] ??
     appRoutes[0]!;
 
-  if (booting) return <main className="center-screen"><div className="spinner"/><p>Conectando ao NoduOS…</p></main>;
+  if (booting) return <main className="center-screen"><div className="spinner"/><p>Conectando ao NodeOS…</p></main>;
   if (!session) return <Login onAuthenticated={(next) => { setSession(next); setRouteId("overview"); }} />;
 
   async function logout() {
@@ -82,7 +82,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (session: Session) => voi
   return <main className="login-shell"><form className="login-card" onSubmit={(event) => void submit(event)}><Brand/><p className="eyebrow">Conexão que impulsiona</p><h1>Acesse seu espaço</h1><p>Operação simples, conectada e segura.</p>{error && <div className="error" role="alert">{error}</div>}<label>E-mail<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}/></label><label>Senha<input required minLength={12} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}/></label><button className="primary" disabled={busy}>{busy ? "Validando…" : "Entrar"}</button><small>Sessão protegida, escopo por contexto e auditoria ativa.</small></form></main>;
 }
 
-function Brand() { return <div className="brand" aria-label="NoduOS"><span>Nodu</span><i>O</i><b>S</b></div>; }
+function Brand() { return <div className="brand" aria-label="NodeOS"><span>Node</span><i>O</i><b>S</b></div>; }
 
 function Page({ route, session, notify, selectedCondoId, selectCondo, navigate }: { route: AppRoute; session: Session; notify: (message: string) => void; selectedCondoId:string; selectCondo:(id:string)=>void; navigate:(id:RouteId)=>void }) {
   switch (route.id) {
@@ -120,7 +120,7 @@ interface NetworkProfile { endpointHost:string;endpointPort:number;serverAddress
 interface NetworkRuntime { connected:boolean;peerFound:boolean;handshakeAgeSeconds:number|null;rxBytes:number;txBytes:number }
 interface NetworkTunnel { id:string;condominium_id:string;condominium_name?:string;name:string;interface_name:string;client_tunnel_address:string;remote_subnet:string;router_ip:string;peer_public_key?:string;status:string;mikrotikScript?:string;publicKeyCommand?:string;last_handshake_at?:string;runtime?:NetworkRuntime }
 function NetworkWizard({session,notify,selectedCondoId,selectCondo}:{session:Session;notify:(message:string)=>void;selectedCondoId:string;selectCondo:(id:string)=>void}) {
-  const [profile,setProfile]=useState<NetworkProfile|null>(null);const [condos,setCondos]=useState<Condominium[]>([]);const [items,setItems]=useState<NetworkTunnel[]>([]);const [selected,setSelected]=useState<NetworkTunnel|null>(null);const [publicKey,setPublicKey]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState<string|null>(null);const [form,setForm]=useState({name:"MikroTik principal",remoteSubnet:"192.168.88.0/24",routerIp:"192.168.88.1",interfaceName:"wg-noduos"});
+  const [profile,setProfile]=useState<NetworkProfile|null>(null);const [condos,setCondos]=useState<Condominium[]>([]);const [items,setItems]=useState<NetworkTunnel[]>([]);const [selected,setSelected]=useState<NetworkTunnel|null>(null);const [publicKey,setPublicKey]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState<string|null>(null);const [form,setForm]=useState({name:"MikroTik principal",remoteSubnet:"192.168.88.0/24",routerIp:"192.168.88.1",interfaceName:"wg-nodeos"});
   const load=useCallback(async()=>{try{const [p,c,t]=await Promise.all([request<NetworkProfile>("/v1/network/profile",{},session.accessToken),request<{items:Condominium[]}>("/v1/condominiums",{},session.accessToken),request<{items:NetworkTunnel[]}>(`/v1/network/tunnels${selectedCondoId?`?condominiumId=${selectedCondoId}`:""}`,{},session.accessToken)]);setProfile(p);setCondos(c.items);setItems(t.items);setSelected((current)=>current?t.items.find((item)=>item.id===current.id)||t.items[0]||null:t.items[0]||null);setError(null);}catch(reason){setError(reason instanceof Error?reason.message:"Falha ao carregar rede");}},[session.accessToken,selectedCondoId]);
   useEffect(()=>{void load();},[load]);
   async function create(event:FormEvent){event.preventDefault();if(!selectedCondoId)return;setBusy(true);try{const tunnel=await request<NetworkTunnel>("/v1/network/tunnels",{method:"POST",headers:{"idempotency-key":`network-${crypto.randomUUID()}`},body:JSON.stringify({...form,condominiumId:selectedCondoId})},session.accessToken);setSelected(tunnel);setItems([tunnel]);notify("Configuração preparada. Execute o script na MikroTik.");setError(null);}catch(reason){setError(reason instanceof Error?reason.message:"Falha ao preparar túnel");}finally{setBusy(false);}}

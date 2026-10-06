@@ -7,7 +7,7 @@ Data: 2026-06-27
 
 Consolidação do Blueprint Técnico da Aplicação:
 
-- DEC-197: Blueprint técnico da aplicação como trilho oficial de programação do NoduOS.
+- DEC-197: Blueprint técnico da aplicação como trilho oficial de programação do NodeOS.
 - Arquivo técnico raiz: `13_BLUEPRINT_TECNICO_APLICACAO_NODUOS.md`.
 
 ## Estado da raiz
@@ -40,7 +40,7 @@ Próxima etapa recomendada: Programação inicial do Core Platform orientada pel
 
 ## Conformidade com o objetivo do software
 
-A consolidação está conforme o objetivo do NoduOS como SaaS modular, multi-tenant, white-label, multimarcas, hardware agnostic, orientado a espaços físicos conectados, segurança unificada, operação, auditoria, LGPD, contratos públicos e programação orientada por domínio.
+A consolidação está conforme o objetivo do NodeOS como SaaS modular, multi-tenant, white-label, multimarcas, hardware agnostic, orientado a espaços físicos conectados, segurança unificada, operação, auditoria, LGPD, contratos públicos e programação orientada por domínio.
 
 O Blueprint técnico não substitui a raiz. Ele transforma as decisões até DEC-196 em trilho técnico para iniciar programação com modularidade, fronteiras fortes, contratos, autorização, referências, eventos, dados sensíveis, auditoria, testes e deploy.
 

@@ -1,6 +1,6 @@
 # ErrorEnvelope v1
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona

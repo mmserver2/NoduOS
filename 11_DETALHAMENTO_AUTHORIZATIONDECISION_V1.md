@@ -1,6 +1,6 @@
 # CANVA FINAL - DETALHAMENTO DE AUTHORIZATIONDECISION V1 NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -32,7 +32,7 @@ Esta versão foi refinada a partir do parecer preliminar e corrigida para preenc
 
 | Fonte | Regra confirmada | Aplicação nesta versão |
 |---|---|---|
-| 00_BIBLIA_DO_PROJETO.md | NoduOS é arquitetura final modular, multi-tenant, sem MVP, com Core obrigatório e módulos independentes. | O AuthorizationDecision v1 é tratado como padrão do Core, não como módulo novo ou implementação. |
+| 00_BIBLIA_DO_PROJETO.md | NodeOS é arquitetura final modular, multi-tenant, sem MVP, com Core obrigatório e módulos independentes. | O AuthorizationDecision v1 é tratado como padrão do Core, não como módulo novo ou implementação. |
 | 01_MAPA_DE_MODULOS.md | Core Platform mantém AuthorizationDecision estrutural final, PermissionGrant, InheritanceGrant, ResourceReference, contexto, licenças, feature flags e auditoria base. | A posse de AuthorizationDecision permanece no Core Platform. Nenhum módulo comercial emite decisão final. |
 | 02_REGRAS_DE_ARQUITETURA.md | Comunicação entre módulos ocorre por APIs públicas internas, eventos, contratos, webhooks, barramento e read models autorizados. | AuthorizationDecision não permite acesso a banco interno, classe interna, endpoint final ou domínio alheio. |
 | 03_DECISOES_OFICIAIS.md | Decisão estrutural exige registro formal e sequência DEC. | A etapa consolida DEC-195, assumindo DEC-193 EvidenceReference e DEC-194 SecretReference já aplicadas conforme estado declarado do prompt. |
@@ -63,7 +63,7 @@ Observação de governança: esta consolidação considera `09_DETALHAMENTO_EVID
 
 ## 1. Objetivo do AuthorizationDecision v1
 
-AuthorizationDecision v1 é o padrão conceitual oficial do Core Platform para registrar e transportar a decisão estrutural de autorização de uma ação no NoduOS.
+AuthorizationDecision v1 é o padrão conceitual oficial do Core Platform para registrar e transportar a decisão estrutural de autorização de uma ação no NodeOS.
 
 Ele responde, em um ponto específico do tempo:
 
@@ -878,7 +878,7 @@ Deve haver auditoria para:
 
 ## 28. Decisão offline, degradada ou local
 
-O NoduOS pode operar com mundo físico conectado por gateway, mas isso não permite autorização infinita.
+O NodeOS pode operar com mundo físico conectado por gateway, mas isso não permite autorização infinita.
 
 Regras:
 
@@ -1036,7 +1036,7 @@ Adicionar seção transversal:
 ```text
 # Regra transversal: AuthorizationDecision v1
 
-O NoduOS adota AuthorizationDecision v1 como padrão conceitual oficial do Core Platform para decisões de autorização estrutural, contextual, temporal, modular, sensível e crítica.
+O NodeOS adota AuthorizationDecision v1 como padrão conceitual oficial do Core Platform para decisões de autorização estrutural, contextual, temporal, modular, sensível e crítica.
 
 AuthorizationDecision decide se uma ação específica pode ocorrer agora, dentro de tenant, contexto, ator, recurso, ação, escopo, política, licença, feature flag, finalidade, sensibilidade e janela temporal definidos.
 
@@ -1107,7 +1107,7 @@ Decisão estrutural, contextual, temporal, modular, sensível e crítica de auto
 
 ## Decisão
 
-O NoduOS adota AuthorizationDecision v1 como padrão conceitual oficial do Core Platform para decisões de autorização.
+O NodeOS adota AuthorizationDecision v1 como padrão conceitual oficial do Core Platform para decisões de autorização.
 
 AuthorizationDecision v1 é emitida exclusivamente pelo Core Platform e deve declarar, quando aplicável, authorization_decision_id, decision, issued_by, tenant_id, context_id, actor_reference, resource_reference, action, module_scope, decision_scope, policy_references, permission_reference, inheritance_reference, license_reference, feature_flag_reference, purpose, sensitivity_level, reason_code minimizado, issued_at, expires_at, correlation_id e audit_reference.
 
@@ -1292,7 +1292,7 @@ Segredo bruto nunca deve trafegar em evento, log, URL, payload, read model ou ex
 
 ## 47. Parecer final
 
-O Detalhamento de AuthorizationDecision v1 está aprovado para consolidação como documento técnico raiz do NoduOS.
+O Detalhamento de AuthorizationDecision v1 está aprovado para consolidação como documento técnico raiz do NodeOS.
 
 A etapa fecha a cadeia de blindagem conceitual entre contratos, permissões, dados sensíveis, EventEnvelope, EvidenceReference, SecretReference, ResourceReference, políticas, licenças, feature flags, contexto, escopo, expiração e auditoria.
 
@@ -1348,7 +1348,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -1361,7 +1361,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

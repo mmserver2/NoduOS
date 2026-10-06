@@ -8,7 +8,7 @@ Registro formal da DEC-198: Política oficial de referência Git canônica pré-
 
 ## 2. Decisão aplicada
 
-A branch `official/pre-runtime-foundation-v1` passa a ser referência Git canônica pré-runtime do NoduOS.
+A branch `official/pre-runtime-foundation-v1` passa a ser referência Git canônica pré-runtime do NodeOS.
 
 O `origin/main` fica preservado, mas não deve ser usado como trilho oficial de programação enquanto não houver decisão futura de reconciliação.
 
@@ -21,7 +21,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 Branch Git oficial: official/pre-runtime-foundation-v1
 ```

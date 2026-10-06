@@ -1,6 +1,6 @@
 # 02_REGRAS_DE_ARQUITETURA.md
 
-# Regras de Arquitetura: NoduOS
+# Regras de Arquitetura: NodeOS
 
 SaaS Modular de Gestão de Espaços e Segurança Unificada
 
@@ -24,7 +24,7 @@ Ele existe para garantir que a plataforma seja modular, escalável, segura, mult
 
 # 1.1 Identidade oficial do produto
 
-Nome oficial do app e do projeto: NoduOS.
+Nome oficial do app e do projeto: NodeOS.
 
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
@@ -34,7 +34,7 @@ Building OS Modular Platform permanece apenas como conceito técnico, categoria 
 
 Regras arquiteturais de nomenclatura:
 
-- NoduOS deve ser usado como nome oficial da plataforma, app e projeto.
+- NodeOS deve ser usado como nome oficial da plataforma, app e projeto.
 - A descrição funcional deve permanecer como subtítulo do produto.
 - A identidade visual não pode alterar regras de negócio, hierarquia, herança, autorização, contratos ou fronteiras de módulos.
 - White-label pode customizar marcas comerciais por parceiro ou organização quando autorizado, mas isso não altera o nome oficial do projeto raiz nem as decisões arquiteturais centrais.
@@ -2931,15 +2931,15 @@ Próxima etapa recomendada: Matriz Técnica de Dados Sensíveis por Contrato.
 A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOES_OFICIAIS.md indicar outra última DEC.
 
 
-# 71. Regra arquitetural específica de identidade oficial NoduOS
+# 71. Regra arquitetural específica de identidade oficial NodeOS
 
-NoduOS é o nome oficial do app e do projeto.
+NodeOS é o nome oficial do app e do projeto.
 
 A identidade oficial não altera a arquitetura modular, a hierarquia, a regra de herança, o Core Platform, as fronteiras entre módulos ou a blindagem de produção.
 
 Regras obrigatórias:
 
-- NoduOS deve ser usado como nome oficial nos documentos centrais, prompts e comunicações do projeto.
+- NodeOS deve ser usado como nome oficial nos documentos centrais, prompts e comunicações do projeto.
 - A descrição “SaaS Modular de Gestão de Espaços e Segurança Unificada” permanece como subtítulo funcional.
 - Building OS permanece como conceito técnico, não como nome oficial.
 - A identidade visual oficial inicial usa o conceito “Conexão que impulsiona” e a paleta #1F2937, #00A37A e #F1F3F5.
@@ -2948,11 +2948,11 @@ Regras obrigatórias:
 
 Decisão relacionada:
 
-- DEC-154: Nome oficial do projeto e aplicativo como NoduOS.
+- DEC-154: Nome oficial do projeto e aplicativo como NodeOS.
 
 # 72. Estado atual deste documento
 
-Este documento foi atualizado para registrar Relatórios / BI como módulo consolidado até a DEC-162, preservando NoduOS como nome oficial, Reservas consolidado e a blindagem de produção.
+Este documento foi atualizado para registrar Relatórios / BI como módulo consolidado até a DEC-162, preservando NodeOS como nome oficial, Reservas consolidado e a blindagem de produção.
 
 Próxima etapa recomendada: Matriz Técnica de Dados Sensíveis por Contrato.
 
@@ -2960,7 +2960,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # Regra arquitetural específica do módulo Relatórios / BI
 
-Relatórios / BI representa o domínio analítico oficial do NoduOS.
+Relatórios / BI representa o domínio analítico oficial do NodeOS.
 
 Relatórios / BI é dono de dashboards, indicadores, métricas, KPIs, relatórios, widgets, filtros, consultas agregadas, snapshots, exportações autorizadas, agendamentos de relatório, compartilhamentos, insights e anomalias analíticas.
 
@@ -3010,7 +3010,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # 73. Regra arquitetural específica do módulo White-label
 
-White-label representa o domínio oficial de identidade visual autorizada do NoduOS.
+White-label representa o domínio oficial de identidade visual autorizada do NodeOS.
 
 White-label é dono de:
 
@@ -3083,8 +3083,8 @@ Regras obrigatórias:
 - Assets exigem validação de segurança.
 - Templates visuais não executam regra de negócio.
 - Falha de autorização, política, domínio, certificado, asset ou contrato deve falhar fechada.
-- Fallback padrão deve ser NoduOS.
-- NoduOS permanece nome oficial raiz.
+- Fallback padrão deve ser NodeOS.
+- NodeOS permanece nome oficial raiz.
 
 Frase consolidada:
 
@@ -3096,7 +3096,7 @@ Esta versão incorpora as decisões aprovadas do módulo White-label:
 
 - DEC-163: White-label como domínio oficial de identidade visual autorizada.
 - DEC-164: White-label não altera regra de negócio, autorização, licença, tenant ou contexto.
-- DEC-165: NoduOS permanece nome oficial raiz mesmo com marcas customizadas.
+- DEC-165: NodeOS permanece nome oficial raiz mesmo com marcas customizadas.
 - DEC-166: Domínio customizado e certificados exigem validação, referência segura e fail-closed.
 - DEC-167: Assets, uploads e templates visuais exigem validação de segurança e LGPD.
 - DEC-168: Templates visuais pertencem ao White-label, execução pertence ao módulo dono.
@@ -3105,7 +3105,7 @@ Esta versão incorpora as decisões aprovadas do módulo White-label:
 
 # 75. Estado atual deste documento
 
-Este documento foi atualizado para registrar White-label como módulo consolidado até a DEC-170, preservando NoduOS como nome oficial, Relatórios / BI consolidado e a blindagem de produção.
+Este documento foi atualizado para registrar White-label como módulo consolidado até a DEC-170, preservando NodeOS como nome oficial, Relatórios / BI consolidado e a blindagem de produção.
 
 Próxima etapa recomendada: Matriz Técnica de Dados Sensíveis por Contrato.
 
@@ -3115,7 +3115,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # 76. Regra arquitetural específica do módulo Master
 
-Master representa o domínio oficial de governança superior da plataforma NoduOS.
+Master representa o domínio oficial de governança superior da plataforma NodeOS.
 
 Master é dono de:
 
@@ -3214,7 +3214,7 @@ Esta versão incorpora as decisões aprovadas do módulo Master:
 
 # 78. Estado atual deste documento
 
-Este documento foi atualizado para registrar Master como módulo consolidado até a DEC-178, preservando NoduOS como nome oficial, White-label consolidado e a blindagem de produção.
+Este documento foi atualizado para registrar Master como módulo consolidado até a DEC-178, preservando NodeOS como nome oficial, White-label consolidado e a blindagem de produção.
 
 Próxima etapa recomendada: Matriz Técnica de Dados Sensíveis por Contrato.
 
@@ -3227,7 +3227,7 @@ Status: Aprovado para uso como raiz consolidada.
 Data: 2026-06-25
 Decisões aplicadas: DEC-179 a DEC-183.
 
-Esta atualização encerra a etapa de revisão geral da raiz do NoduOS e consolida os ajustes necessários para que a plataforma avance para contratos, eventos, APIs, telas, banco de dados e modelagem técnica sem perder modularidade.
+Esta atualização encerra a etapa de revisão geral da raiz do NodeOS e consolida os ajustes necessários para que a plataforma avance para contratos, eventos, APIs, telas, banco de dados e modelagem técnica sem perder modularidade.
 
 Regra central preservada:
 
@@ -3312,7 +3312,7 @@ A raiz fica consolidada para avançar. O próximo trabalho recomendado não é n
 
 # Regra arquitetural complementar: Catálogo de Contratos Públicos
 
-O NoduOS passa a manter o arquivo 05_CATALOGO_DE_CONTRATOS_PUBLICOS.md como documento técnico raiz complementar.
+O NodeOS passa a manter o arquivo 05_CATALOGO_DE_CONTRATOS_PUBLICOS.md como documento técnico raiz complementar.
 
 Todo contrato público entre módulos deve ser versionado, possuir owner_module único e declarar: tipo, versão, status, objetivo, consumidores autorizados, permissões, escopo, tenant/contexto quando aplicável, dados sensíveis, nível de sensibilidade, minimização, mascaramento, retenção, auditoria, AuthorizationDecision quando sensível, idempotência quando crítico, correlation_id, causation_id quando aplicável, EventEnvelope v1 quando evento, outbox/inbox quando crítico, retry, dead-letter/quarentena, comportamento em falha, fail-closed, compatibilidade e descontinuação.
 
@@ -3464,7 +3464,7 @@ Frase guia:
 
 # 33. EventEnvelope v1 como padrão transversal oficial
 
-O EventEnvelope v1 é o padrão conceitual obrigatório para eventos públicos intermodulares do NoduOS.
+O EventEnvelope v1 é o padrão conceitual obrigatório para eventos públicos intermodulares do NodeOS.
 
 Aplica-se a:
 
@@ -3756,7 +3756,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -3769,7 +3769,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

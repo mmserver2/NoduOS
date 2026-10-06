@@ -2,7 +2,7 @@
   "name": "noduos",
   "version": "0.0.0-structural",
   "private": true,
-  "description": "NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada",
+  "description": "NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada",
   "type": "module",
   "workspaces": [
     "apps/*",

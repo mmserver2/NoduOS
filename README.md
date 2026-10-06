@@ -1,4 +1,4 @@
-# NoduOS
+# NodeOS
 
 SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
@@ -43,7 +43,7 @@ Contrato antes de endpoint. Domínio antes de tabela. Autorização antes de aç
 
 ## Estado Git oficial pré-runtime
 
-A branch Git oficial para continuidade técnica do NoduOS neste momento é:
+A branch Git oficial para continuidade técnica do NodeOS neste momento é:
 
 ```text
 official/pre-runtime-foundation-v1

@@ -1,6 +1,6 @@
 # CATÁLOGO DE CONTRATOS PÚBLICOS NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -16,7 +16,7 @@ Próxima DEC livre: DEC-199
 
 ## 1. Natureza deste documento
 
-Este documento consolida a primeira base técnica oficial de comunicação entre módulos do NoduOS. Ele não é implementação, banco de dados, migration, endpoint final de framework, tela ou criação de módulo novo. Ele define a malha pública de contratos que deve existir antes da modelagem técnica detalhada.
+Este documento consolida a primeira base técnica oficial de comunicação entre módulos do NodeOS. Ele não é implementação, banco de dados, migration, endpoint final de framework, tela ou criação de módulo novo. Ele define a malha pública de contratos que deve existir antes da modelagem técnica detalhada.
 
 Frase guia:
 
@@ -984,7 +984,7 @@ As decisões abaixo foram aprovadas para entrada no arquivo 03_DECISOES_OFICIAIS
 
 Tema: Contratos públicos, versionamento e governança técnica.
 
-Decisão: O NoduOS passa a adotar o Catálogo de Contratos Públicos como artefato técnico obrigatório antes de banco, endpoints finais, telas e integrações.
+Decisão: O NodeOS passa a adotar o Catálogo de Contratos Públicos como artefato técnico obrigatório antes de banco, endpoints finais, telas e integrações.
 
 Motivo: preservar modularidade, compatibilidade futura, segurança, LGPD, auditoria e evolução sem quebrar consumidores.
 
@@ -998,7 +998,7 @@ Data: 2026-06-25.
 
 Tema: Contratos públicos, versionamento e governança técnica.
 
-Decisão: O NoduOS reconhece 18 tipos oficiais de contrato público para padronizar APIs, comandos, eventos, read models, webhooks, política, autorização, evidência, exportação, análise, diagnóstico, integração, notificação, suporte, auditoria, segurança e LGPD.
+Decisão: O NodeOS reconhece 18 tipos oficiais de contrato público para padronizar APIs, comandos, eventos, read models, webhooks, política, autorização, evidência, exportação, análise, diagnóstico, integração, notificação, suporte, auditoria, segurança e LGPD.
 
 Motivo: preservar modularidade, compatibilidade futura, segurança, LGPD, auditoria e evolução sem quebrar consumidores.
 
@@ -1162,7 +1162,7 @@ Próxima etapa recomendada: Matriz Técnica de Dados Sensíveis por Contrato.
 
 ## Atualização de governança: Matriz Técnica de Dados Sensíveis por Contrato
 
-A partir da DEC-191, todo contrato público do NoduOS deve ser validado também contra o arquivo `07_MATRIZ_TECNICA_DADOS_SENSIVEIS_POR_CONTRATO.md`.
+A partir da DEC-191, todo contrato público do NodeOS deve ser validado também contra o arquivo `07_MATRIZ_TECNICA_DADOS_SENSIVEIS_POR_CONTRATO.md`.
 
 Regras adicionais obrigatórias:
 
@@ -1459,7 +1459,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -1472,7 +1472,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

@@ -1,7 +1,7 @@
 
 # PROMPT - PROGRAMAÇÃO INICIAL DO CORE PLATFORM NODUOS
 
-Estamos trabalhando no projeto NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
+Estamos trabalhando no projeto NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
 Use obrigatoriamente os documentos centrais atualizados como fonte oficial:
 

@@ -9,4 +9,4 @@ for (const route of requiredRoutes) {
 if (appRoutes.some((route) => !route.capability.trim())) throw new Error("every route must declare a capability");
 if (new Set(appRoutes.map((route) => route.capability)).size !== appRoutes.length) throw new Error("route capabilities must be unique");
 
-console.log("OK: NoduOS web App Shell structural test passed");
+console.log("OK: NodeOS web App Shell structural test passed");

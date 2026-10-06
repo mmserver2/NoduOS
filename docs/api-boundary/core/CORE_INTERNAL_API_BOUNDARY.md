@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-A Core Internal API Boundary define a fronteira interna de aplicação do Core Platform NoduOS.
+A Core Internal API Boundary define a fronteira interna de aplicação do Core Platform NodeOS.
 
 Ela transforma contratos públicos internos do Core em portas TypeScript estruturais, preparando o Runtime-BLOCK sem criar runtime HTTP, endpoint funcional, banco, migration real, worker real, deploy ou módulo comercial.
 

@@ -1,6 +1,6 @@
 # CANVA FINAL - DETALHAMENTO DE SECRETREFERENCE V1 NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -26,7 +26,7 @@ Política influencia. Core decide. Módulo dono executa. Auditoria registra.
 
 ## 0. Ajustes aplicados nesta versão final
 
-Esta versão detalha o `SecretReference v1` como padrão transversal para segredos no NoduOS, alinhado aos documentos centrais, ao Catálogo de Contratos Públicos, à Matriz Técnica de Permissões por Contrato, à Matriz Técnica de Dados Sensíveis por Contrato, ao EventEnvelope v1 e ao contexto informado de consolidação do EvidenceReference v1.
+Esta versão detalha o `SecretReference v1` como padrão transversal para segredos no NodeOS, alinhado aos documentos centrais, ao Catálogo de Contratos Públicos, à Matriz Técnica de Permissões por Contrato, à Matriz Técnica de Dados Sensíveis por Contrato, ao EventEnvelope v1 e ao contexto informado de consolidação do EvidenceReference v1.
 
 Ajustes consolidados:
 
@@ -44,13 +44,13 @@ Ajustes consolidados:
 
 Resultado:
 
-O SecretReference v1 passa a ser a blindagem oficial contra vazamento de tokens, chaves, certificados, credenciais, client secrets, assinaturas e material criptográfico no NoduOS.
+O SecretReference v1 passa a ser a blindagem oficial contra vazamento de tokens, chaves, certificados, credenciais, client secrets, assinaturas e material criptográfico no NodeOS.
 
 ---
 
 ## 1. Objetivo do SecretReference v1
 
-O `SecretReference v1` define como o NoduOS referencia segredos sem transportar segredo bruto.
+O `SecretReference v1` define como o NodeOS referencia segredos sem transportar segredo bruto.
 
 Ele existe para impedir que senhas, tokens, chaves privadas, certificados sensíveis, credenciais de gateway, credenciais de dispositivo, credenciais de conector, segredos de webhook, assinaturas, client secrets, material criptográfico e credenciais de provedor atravessem contratos públicos, eventos, comandos, logs, URLs, relatórios, BI, exportações ou read models.
 
@@ -134,7 +134,7 @@ Ele não é:
 
 Regra absoluta:
 
-Nenhum contrato do NoduOS deve carregar segredo bruto quando SecretReference bastar. Para segredos, SecretReference sempre basta como contrato público.
+Nenhum contrato do NodeOS deve carregar segredo bruto quando SecretReference bastar. Para segredos, SecretReference sempre basta como contrato público.
 
 ---
 
@@ -746,7 +746,7 @@ Integrações externas são não confiáveis até validação, escopo e normaliz
 Regras:
 
 - Credencial de provedor externo sempre usa SecretReference.
-- Evento externo recebido não deve transportar segredo para dentro do NoduOS.
+- Evento externo recebido não deve transportar segredo para dentro do NodeOS.
 - Payload externo com segredo deve ser rejeitado, minimizado ou quarentenado conforme política.
 - Assinatura externa deve ser verificada sem expor segredo.
 - Falha de verificação gera status mínimo, não stack trace.
@@ -1002,7 +1002,7 @@ Governança técnica de segredos, tokens, chaves, certificados, credenciais, ass
 
 ## Decisão
 
-O NoduOS passa a adotar o `SecretReference v1` como padrão conceitual oficial para referenciar segredos sem transportar segredo bruto.
+O NodeOS passa a adotar o `SecretReference v1` como padrão conceitual oficial para referenciar segredos sem transportar segredo bruto.
 
 Todo segredo, token, chave, certificado sensível, credencial de gateway, credencial de dispositivo, credencial de conector, segredo de webhook, assinatura, client secret, material criptográfico e credencial de provedor deve ser tratado por referência segura, com owner_module, finalidade, escopo, política de acesso, rotação, revogação, expiração quando aplicável, auditoria, tenant/contexto quando aplicável e comportamento fail-closed.
 
@@ -1041,7 +1041,7 @@ Adicionar na seção de Segurança, LGPD, comunicação entre módulos e contrat
 ```text
 # Atualização consolidada: SecretReference v1
 
-O NoduOS adota SecretReference v1 como padrão transversal para referência segura de segredos.
+O NodeOS adota SecretReference v1 como padrão transversal para referência segura de segredos.
 
 Segredos, tokens, chaves, certificados privados, credenciais de gateway, credenciais de dispositivo, credenciais de conector, segredos de webhook, client secrets, assinaturas e material criptográfico não podem trafegar brutos em payload, evento, comando, webhook, read model, log, URL, exportação, BI, auditoria, relatório ou configuração.
 
@@ -1331,13 +1331,13 @@ EventEnvelope v1 protege eventos. EvidenceReference v1 protege provas. SecretRef
 
 ## 50. Parecer final
 
-O SecretReference v1 está adequado para consolidação como padrão transversal oficial do NoduOS.
+O SecretReference v1 está adequado para consolidação como padrão transversal oficial do NodeOS.
 
 Ele preserva modularidade, segurança, LGPD, auditoria, baixa exposição, fail-closed, rotação, revogação, expiração e fronteiras entre módulos.
 
 Resumo final:
 
-SecretReference v1 é o cofre sem porta pública do NoduOS. O módulo dono sabe como usar. O Core decide se pode. A política limita o alcance. A auditoria registra a trilha. O resto da galáxia recebe apenas referência, status e resultado. 🔐✨
+SecretReference v1 é o cofre sem porta pública do NodeOS. O módulo dono sabe como usar. O Core decide se pode. A política limita o alcance. A auditoria registra a trilha. O resto da galáxia recebe apenas referência, status e resultado. 🔐✨
 
 ---
 
@@ -1456,7 +1456,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -1469,7 +1469,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

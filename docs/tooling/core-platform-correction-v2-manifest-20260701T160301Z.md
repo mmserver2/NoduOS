@@ -1,4 +1,4 @@
-# Manifesto corretivo v2 - Core Platform NoduOS
+# Manifesto corretivo v2 - Core Platform NodeOS
 
 Data UTC: 2026-07-01T16:03:02Z
 

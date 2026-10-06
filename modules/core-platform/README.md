@@ -1,6 +1,6 @@
 # Core Platform
 
-Núcleo obrigatório do NoduOS.
+Núcleo obrigatório do NodeOS.
 
 ## Responsabilidade estrutural
 

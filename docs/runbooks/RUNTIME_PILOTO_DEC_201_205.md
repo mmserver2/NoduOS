@@ -1,4 +1,4 @@
-# NoduOS — Runbook do piloto DEC-201 a DEC-205
+# NodeOS — Runbook do piloto DEC-201 a DEC-205
 
 ## Escopo
 

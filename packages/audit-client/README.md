@@ -1,6 +1,6 @@
 # @noduos/audit-client
 
-Package transversal mínimo da fundação estrutural do NoduOS.
+Package transversal mínimo da fundação estrutural do NodeOS.
 
 ## Limites
 

@@ -2,7 +2,7 @@
 
 ## Decisão
 
-O NoduOS inicia o Runtime Core em uma sequência executiva única, preservando gates independentes e commits rastreáveis:
+O NodeOS inicia o Runtime Core em uma sequência executiva única, preservando gates independentes e commits rastreáveis:
 
 - DEC-201: API mínima, autenticação, sessão e autorização por capacidade.
 - DEC-202: PostgreSQL, migrations, schemas `core` e `ops`, isolamento tenant/contexto com RLS forçado.

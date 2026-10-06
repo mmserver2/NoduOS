@@ -1,6 +1,6 @@
 # CANVA FINAL - MATRIZ TÉCNICA DE PERMISSÕES POR CONTRATO NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -22,7 +22,7 @@ Política influencia. Core decide. Módulo dono executa. Auditoria registra.
 
 ## 1. Objetivo da Matriz Técnica de Permissões por Contrato
 
-Transformar o Catálogo de Contratos Públicos do NoduOS em uma visão operacional de governança técnica, definindo quem pode chamar ou consumir cada contrato, em qual escopo, com qual permissão conceitual, quais proteções são obrigatórias e quais usos são proibidos para evitar acoplamento.
+Transformar o Catálogo de Contratos Públicos do NodeOS em uma visão operacional de governança técnica, definindo quem pode chamar ou consumir cada contrato, em qual escopo, com qual permissão conceitual, quais proteções são obrigatórias e quais usos são proibidos para evitar acoplamento.
 
 Esta matriz não implementa código, banco, endpoint final, migration, schema técnico definitivo, tela ou módulo novo. Ela é o mapa de hiperespaço que impede que um contrato vire atalho para invadir domínio alheio.
 
@@ -879,7 +879,7 @@ Governança técnica de permissões por contrato público.
 
 ## Decisão
 
-O NoduOS passa a adotar a Matriz Técnica de Permissões por Contrato como artefato técnico oficial complementar ao Catálogo de Contratos Públicos.
+O NodeOS passa a adotar a Matriz Técnica de Permissões por Contrato como artefato técnico oficial complementar ao Catálogo de Contratos Públicos.
 
 A matriz define, por contrato público, os perfis autorizados, módulos consumidores permitidos, permissão conceitual, escopo mínimo, exigência de tenant, context, ResourceReference, AuthorizationDecision, licença, módulo ativo, entitlement, feature flag, política de Segurança e LGPD, auditoria, idempotência, sensibilidade, mascaramento, retenção, fail-closed e uso proibido.
 
@@ -911,7 +911,7 @@ Padronização de permissões técnicas por contrato público.
 
 ## Decisão
 
-Todo contrato público do NoduOS deve possuir ao menos uma permissão conceitual no formato `<dominio>.<recurso_ou_contrato>.<ação>`.
+Todo contrato público do NodeOS deve possuir ao menos uma permissão conceitual no formato `<dominio>.<recurso_ou_contrato>.<ação>`.
 
 A permissão conceitual serve para classificar o uso técnico do contrato, orientar perfis autorizados, facilitar revisão de segurança e impedir chamadas ambíguas. Ela não substitui PermissionGrant, InheritanceGrant, Role, ResourceReference, AuthorizationDecision ou qualquer decisão estrutural do Core Platform.
 
@@ -1000,7 +1000,7 @@ Aprovada
 
 ## 59. Próxima etapa recomendada
 
-A matriz está aprovada e consolidada como artefato técnico oficial complementar da raiz do NoduOS.
+A matriz está aprovada e consolidada como artefato técnico oficial complementar da raiz do NodeOS.
 
 Próximo passo recomendado: gerar a Matriz Técnica de Dados Sensíveis por Contrato, porque ela detalhará campo, máscara, retenção, finalidade, consentimento, exportação e evidência antes de qualquer schema técnico, banco, endpoint ou tela.
 
@@ -1265,7 +1265,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -1278,7 +1278,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

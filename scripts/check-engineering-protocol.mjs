@@ -252,4 +252,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("OK: protocolo de execução de engenharia NoduOS validado");
+console.log("OK: protocolo de execução de engenharia NodeOS validado");

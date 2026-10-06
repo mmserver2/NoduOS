@@ -1,6 +1,6 @@
 # CANVA FINAL - DETALHAMENTO DE RESOURCEREFERENCE V1 NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -27,7 +27,7 @@ Política influencia. Core decide. Módulo dono executa. Auditoria registra.
 
 ## 0. Ajustes aplicados nesta versão final
 
-Esta versão consolida o detalhamento de ResourceReference v1 como padrão transversal do NoduOS para referenciar recursos físicos, lógicos, estruturais, pessoais, operacionais, financeiros, técnicos, documentais, de evidência, de segredo, de política, de suporte, de integração e de auditoria sem transferir domínio entre módulos.
+Esta versão consolida o detalhamento de ResourceReference v1 como padrão transversal do NodeOS para referenciar recursos físicos, lógicos, estruturais, pessoais, operacionais, financeiros, técnicos, documentais, de evidência, de segredo, de política, de suporte, de integração e de auditoria sem transferir domínio entre módulos.
 
 Ajustes consolidados:
 
@@ -46,13 +46,13 @@ Ajustes consolidados:
 
 Resultado:
 
-O ResourceReference v1 fica tratado como coordenada segura e auditável do hiperespaço modular do NoduOS: ele permite apontar recursos sem invadir o planeta do módulo dono.
+O ResourceReference v1 fica tratado como coordenada segura e auditável do hiperespaço modular do NodeOS: ele permite apontar recursos sem invadir o planeta do módulo dono.
 
 ---
 
 ## 1. Objetivo do ResourceReference v1
 
-O ResourceReference v1 define como o NoduOS referencia recursos de qualquer módulo sem transferir domínio, sem copiar entidade interna, sem carregar payload completo, sem vazar chave primária, sem autorizar ação automaticamente e sem criar dependência invisível entre módulos.
+O ResourceReference v1 define como o NodeOS referencia recursos de qualquer módulo sem transferir domínio, sem copiar entidade interna, sem carregar payload completo, sem vazar chave primária, sem autorizar ação automaticamente e sem criar dependência invisível entre módulos.
 
 Ele existe para permitir que módulos consumidores:
 
@@ -144,7 +144,7 @@ DEC-196 foi inserida após DEC-195, preservando a sequência correta.
 
 ## 5. Definição oficial de ResourceReference v1
 
-ResourceReference v1 é a referência segura, minimizada, versionada, escopada e auditável usada pelo NoduOS para apontar um recurso sem transferir domínio do módulo dono.
+ResourceReference v1 é a referência segura, minimizada, versionada, escopada e auditável usada pelo NodeOS para apontar um recurso sem transferir domínio do módulo dono.
 
 Ele permite que outros módulos identifiquem um recurso, solicitem autorização, solicitem leitura autorizada ou solicitem ação por contrato público/API interna do módulo dono, sem acessar banco, classe, regra interna, payload completo, segredo, evidência bruta ou chave primária interna.
 
@@ -329,7 +329,7 @@ Campos opcionais só podem ampliar rastreabilidade, segurança, exibição míni
 |---|---|---|
 | `external_resource_reference` | Recurso vindo de provedor externo normalizado | Não torna provedor externo confiável sem validação |
 | `provider_reference` | Integrações externas ou marketplace | Sem segredo bruto |
-| `integration_mapping_reference` | Mapeamento entre recurso externo e recurso NoduOS | Não expõe payload bruto do provedor |
+| `integration_mapping_reference` | Mapeamento entre recurso externo e recurso NodeOS | Não expõe payload bruto do provedor |
 | `gateway_context_reference` | Recurso localizado atrás de gateway local | Sem IP, rota ou credencial bruta quando referência bastar |
 | `offline_policy_reference` | Recurso usado em modo offline ou contingência | Não pode permitir fail-open indevido |
 | `degraded_mode_policy_reference` | Operação com indisponibilidade parcial | Deve limitar uso e exigir auditoria |
@@ -1752,7 +1752,7 @@ Contratos públicos, referências seguras, modularidade, ownership, autorizaçã
 
 ## Decisão
 
-O NoduOS passa a adotar o ResourceReference v1 como padrão transversal oficial para referenciar recursos físicos, lógicos, estruturais, pessoais, operacionais, financeiros, técnicos, documentais, de evidência, de segredo, de política, de suporte, de integração e de auditoria entre módulos, sem transferir domínio do módulo dono.
+O NodeOS passa a adotar o ResourceReference v1 como padrão transversal oficial para referenciar recursos físicos, lógicos, estruturais, pessoais, operacionais, financeiros, técnicos, documentais, de evidência, de segredo, de política, de suporte, de integração e de auditoria entre módulos, sem transferir domínio do módulo dono.
 
 ResourceReference v1 deve ser uma referência segura, minimizada, versionada, escopada e auditável. Ele deve declarar, no mínimo, `resource_reference_id`, `contract_id`, `contract_version`, `reference_version`, `owner_module`, `resource_type`, `resource_public_id`, `tenant_id` quando aplicável, `context_id` quando aplicável, `module_scope`, `authorization_scope`, `allowed_actions_conceptual`, `sensitivity_level`, `data_categories`, `lifecycle_state`, políticas aplicáveis, `display_label_minimized`, auditoria quando aplicável e `no_domain_transfer = true`.
 
@@ -1766,7 +1766,7 @@ O módulo consumidor não pode usar ResourceReference para consultar banco inter
 
 Evitar que referências entre módulos virem banco compartilhado, payload completo, autorização automática, permissão disfarçada, evidência indevida, segredo exposto, read model clandestino, dependência invisível ou invasão de domínio alheio.
 
-Garantir que o NoduOS mantenha modularidade, baixo acoplamento, multi-tenancy, ownership claro, rastreabilidade, auditoria, LGPD, segurança, compatibilidade e fail-closed em todos os fluxos intermodulares.
+Garantir que o NodeOS mantenha modularidade, baixo acoplamento, multi-tenancy, ownership claro, rastreabilidade, auditoria, LGPD, segurança, compatibilidade e fail-closed em todos os fluxos intermodulares.
 
 ## Impacto
 
@@ -2008,7 +2008,7 @@ Recurso pertence ao dono. Referência aponta sem tomar posse. Escopo limita. Cor
 
 ## 64. Resumo aprovado do ResourceReference v1
 
-O ResourceReference v1 é o padrão transversal do NoduOS para apontar recursos entre módulos sem transferir domínio.
+O ResourceReference v1 é o padrão transversal do NodeOS para apontar recursos entre módulos sem transferir domínio.
 
 Ele resolve uma fronteira crítica da arquitetura: módulos precisam falar sobre recursos uns dos outros sem invadir banco, copiar payload, assumir posse, vazar segredo ou executar domínio alheio.
 
@@ -2026,7 +2026,7 @@ Regra final:
 - Módulo dono executa.
 - Auditoria registra.
 
-Com isso, o NoduOS preserva modularidade, segurança, LGPD, rastreabilidade, baixa dependência e governança de contratos.
+Com isso, o NodeOS preserva modularidade, segurança, LGPD, rastreabilidade, baixa dependência e governança de contratos.
 
 
 ---
@@ -2074,7 +2074,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -2087,7 +2087,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

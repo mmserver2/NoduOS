@@ -1,6 +1,6 @@
-# ENGINEERING EXECUTION PROTOCOL - NoduOS
+# ENGINEERING EXECUTION PROTOCOL - NodeOS
 
-Projeto: NoduOS  
+Projeto: NodeOS  
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada  
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados  
 Conceito de marca: Conexão que impulsiona  
@@ -20,7 +20,7 @@ DEC futura sugerida: avaliar, em etapa própria, se este protocolo deve ser cons
 
 ## 1. Natureza do protocolo
 
-Este protocolo define como o NoduOS deve ser programado a partir da fundação estrutural e do Core Platform estrutural já concluídos.
+Este protocolo define como o NodeOS deve ser programado a partir da fundação estrutural e do Core Platform estrutural já concluídos.
 
 O objetivo é permitir programação eficiente, agressiva e segura, reduzindo microauditorias e mantendo portões fortes de validação.
 
@@ -1083,4 +1083,4 @@ Módulo dono executa.
 Auditoria registra.
 ```
 
-O protocolo existe para acelerar sem quebrar. O NoduOS deve programar como quem constrói uma estação orbital: bloco por bloco, selo por selo, sem deixar parafusos flutuando no vácuo.
+O protocolo existe para acelerar sem quebrar. O NodeOS deve programar como quem constrói uma estação orbital: bloco por bloco, selo por selo, sem deixar parafusos flutuando no vácuo.

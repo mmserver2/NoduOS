@@ -1,6 +1,6 @@
 # CANVA FINAL - BLUEPRINT TÉCNICO DA APLICAÇÃO NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -26,7 +26,7 @@ Política influencia. Core decide. Módulo dono executa. Auditoria registra.
 
 ## 0. Natureza deste Blueprint
 
-Este Blueprint técnico define o trilho seguro para iniciar a programação do NoduOS sem violar a raiz arquitetural consolidada até a DEC-196.
+Este Blueprint técnico define o trilho seguro para iniciar a programação do NodeOS sem violar a raiz arquitetural consolidada até a DEC-196.
 
 Ele transforma a governança já aprovada em uma organização técnica prática para aplicação, repositório, módulos, backend, frontend, banco, contratos, eventos, workers, storage, auditoria, LGPD, observabilidade, testes, deploy e ordem técnica inicial de programação.
 
@@ -189,7 +189,7 @@ Sem contexto, sem escopo ou sem autorização, ação crítica não executa.
 
 ## 5. Arquitetura macro recomendada
 
-A arquitetura recomendada para o NoduOS é:
+A arquitetura recomendada para o NodeOS é:
 
 ```text
 Arquitetura modular distribuível,
@@ -1536,7 +1536,7 @@ Segredo não viaja. Referência aponta.
 
 ## 22. Dados sensíveis e LGPD
 
-O NoduOS deve nascer privacy by design.
+O NodeOS deve nascer privacy by design.
 
 ### 22.1 Categorias protegidas
 
@@ -2120,7 +2120,7 @@ A programação pode iniciar quando estes itens estiverem aceitos:
 
 Status desta seção: decisão aprovada e consolidada nos documentos centrais.
 
-# DEC-197: Blueprint técnico da aplicação como trilho oficial de programação do NoduOS
+# DEC-197: Blueprint técnico da aplicação como trilho oficial de programação do NodeOS
 
 ## Tema
 
@@ -2128,7 +2128,7 @@ Blueprint técnico, transição para programação, organização da aplicação
 
 ## Decisão
 
-O NoduOS passa a adotar o Blueprint técnico da aplicação como documento oficial de transição entre governança arquitetural e programação.
+O NodeOS passa a adotar o Blueprint técnico da aplicação como documento oficial de transição entre governança arquitetural e programação.
 
 O Blueprint técnico deve preservar a raiz DEC-196, a modularidade oficial, o Core Platform como núcleo obrigatório, os módulos donos como executores de seus domínios, os contratos públicos versionados, o EventEnvelope v1, o EvidenceReference v1, o SecretReference v1, o AuthorizationDecision v1 e o ResourceReference v1.
 
@@ -2180,7 +2180,7 @@ Adicionar seção:
 ```text
 ## Regra transversal: Blueprint técnico da aplicação
 
-O NoduOS adota o Blueprint técnico da aplicação como trilho oficial de transição entre governança arquitetural e programação.
+O NodeOS adota o Blueprint técnico da aplicação como trilho oficial de transição entre governança arquitetural e programação.
 
 O Blueprint não substitui a Bíblia, o Mapa de Módulos, as Regras de Arquitetura, as Decisões Oficiais, o Catálogo de Contratos, as Matrizes Técnicas ou os detalhamentos transversais.
 
@@ -2241,7 +2241,7 @@ Adicionar prompt oficial:
 ```text
 # Prompt oficial - programação orientada pelo Blueprint técnico
 
-Estamos trabalhando no projeto NoduOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
+Estamos trabalhando no projeto NodeOS - SaaS Modular de Gestão de Espaços e Segurança Unificada.
 
 Use obrigatoriamente a raiz DEC-197 e o Blueprint técnico da aplicação como trilho de programação.
 
@@ -2282,7 +2282,7 @@ Antes de gerar código, indique:
 
 ## 37. Resumo final aprovado do Blueprint
 
-O Blueprint técnico da aplicação NoduOS fica consolidado como o mapa de hiperespaço entre a raiz arquitetural e a programação.
+O Blueprint técnico da aplicação NodeOS fica consolidado como o mapa de hiperespaço entre a raiz arquitetural e a programação.
 
 Ele determina que a construção técnica deve nascer:
 
@@ -2323,7 +2323,7 @@ Este Blueprint foi aplicado como documento técnico raiz oficial:
 Estado após aplicação:
 
 ```text
-DEC-197 consolidada: Blueprint técnico da aplicação como trilho oficial de programação do NoduOS.
+DEC-197 consolidada: Blueprint técnico da aplicação como trilho oficial de programação do NodeOS.
 Última DEC consolidada na raiz: DEC-198.
 Próxima DEC livre: DEC-198.
 Próxima etapa recomendada: Programação inicial do Core Platform orientada pelo Blueprint técnico.
@@ -2336,7 +2336,7 @@ A partir desta consolidação, qualquer código, endpoint, tabela, worker, event
 
 # Atualização pós-publicação: DEC-198 - Referência Git canônica pré-runtime
 
-O Blueprint técnico da aplicação permanece como trilho oficial de programação do NoduOS.
+O Blueprint técnico da aplicação permanece como trilho oficial de programação do NodeOS.
 
 Para continuidade operacional em Git, a branch remota oficial passa a ser:
 

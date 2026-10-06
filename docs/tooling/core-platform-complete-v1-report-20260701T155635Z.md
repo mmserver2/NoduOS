@@ -1,4 +1,4 @@
-# Relatório final local - Core Platform estrutural NoduOS
+# Relatório final local - Core Platform estrutural NodeOS
 
 Data UTC: 2026-07-01T15:56:35Z
 

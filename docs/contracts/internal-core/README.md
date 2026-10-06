@@ -1,6 +1,6 @@
-# Contratos Públicos Internos do Core NoduOS
+# Contratos Públicos Internos do Core NodeOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -14,7 +14,7 @@ Regra central:
 Política influencia. Core decide. Módulo dono executa. Auditoria registra.
 
 
-Este bloco consolida documentação, tipos TypeScript, validadores puros, exemplos, checker e testes estruturais para os contratos públicos internos do Core NoduOS.
+Este bloco consolida documentação, tipos TypeScript, validadores puros, exemplos, checker e testes estruturais para os contratos públicos internos do Core NodeOS.
 
 Este bloco não cria endpoint funcional, servidor HTTP, banco, migration real, Prisma schema, driver de banco, módulo comercial, worker real, deploy, PM2, Nginx, firewall, remote Git ou push.
 

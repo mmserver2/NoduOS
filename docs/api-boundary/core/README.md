@@ -1,4 +1,4 @@
-# API Boundary Interna do Core NoduOS
+# API Boundary Interna do Core NodeOS
 
 A API Boundary interna do Core Platform é uma camada estrutural de aplicação para uso interno por código.
 

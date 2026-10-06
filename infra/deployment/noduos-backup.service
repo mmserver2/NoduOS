@@ -1,5 +1,5 @@
 [Unit]
-Description=NoduOS PostgreSQL backup
+Description=NodeOS PostgreSQL backup
 After=postgresql.service
 Requires=postgresql.service
 

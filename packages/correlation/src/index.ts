@@ -1,7 +1,7 @@
 export const noduosTransversalPackage = {
   name: '@noduos/correlation',
   stage: 'foundation-only',
-  project: 'NoduOS',
+  project: 'NodeOS',
   description: 'SaaS Modular de Gestão de Espaços e Segurança Unificada',
   concept: 'Sistema Operacional Modular para Espaços Físicos Conectados',
   allowsCommercialRule: false,

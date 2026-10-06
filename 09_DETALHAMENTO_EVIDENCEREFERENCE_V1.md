@@ -1,6 +1,6 @@
 # CANVA FINAL - DETALHAMENTO DE EVIDENCEREFERENCE NODUOS
 
-Projeto: NoduOS
+Projeto: NodeOS
 Descrição oficial: SaaS Modular de Gestão de Espaços e Segurança Unificada
 Conceito técnico: Sistema Operacional Modular para Espaços Físicos Conectados
 Conceito de marca: Conexão que impulsiona
@@ -69,7 +69,7 @@ Arquivos conferidos nesta revisão final:
 
 Resultado da segunda checagem:
 
-- A identidade oficial foi preservada: NoduOS como nome, Building OS como conceito técnico e SaaS Modular de Gestão de Espaços e Segurança Unificada como descrição.
+- A identidade oficial foi preservada: NodeOS como nome, Building OS como conceito técnico e SaaS Modular de Gestão de Espaços e Segurança Unificada como descrição.
 - A regra central foi preservada: Política influencia. Core decide. Módulo dono executa. Auditoria registra.
 - A última DEC consolidada na raiz passa a ser DEC-193 após a consolidação desta etapa. A próxima DEC livre passa a ser DEC-194 após a consolidação da DEC-193.
 - A DEC-182 já aprovou EvidenceReference como contrato oficial de evidências e cadeia de custódia. Esta etapa não duplica a DEC-182; ela detalha o EvidenceReference v1 como padrão técnico raiz complementar.
@@ -97,7 +97,7 @@ Correções aplicadas nesta versão final refinada:
 
 ## 1. Objetivo do EvidenceReference
 
-O EvidenceReference é o padrão conceitual do NoduOS para referenciar prova ou evidência sem transportar o conteúdo bruto de forma indevida.
+O EvidenceReference é o padrão conceitual do NodeOS para referenciar prova ou evidência sem transportar o conteúdo bruto de forma indevida.
 
 Ele existe para permitir que módulos apontem para vídeo, imagem, snapshot, clip, documento probatório, anexo probatório, evento de acesso, alarme, ticket, suporte, auditoria, exportação, diagnóstico, incidente, solicitação LGPD ou evidência externa normalizada com segurança, escopo, finalidade, retenção, mascaramento, integridade, cadeia de custódia e auditoria.
 
@@ -305,7 +305,7 @@ Todos os campos abaixo compõem a moldura conceitual oficial. Campos marcados co
 | export_audit_required | Indicador obrigatório quando exportação for permitida ou solicitada. |
 | created_at | Quando a referência foi criada. |
 | captured_at | Quando a evidência foi capturada no mundo físico ou origem externa, se aplicável. |
-| registered_at | Quando a evidência foi registrada no domínio do NoduOS. |
+| registered_at | Quando a evidência foi registrada no domínio do NodeOS. |
 | expires_at | Obrigatório para evidência temporária, URL controlada, pacote exportado, QR temporário ou sessão remota. |
 | retention_until | Data ou referência de término de retenção quando calculável. |
 | masking_required | Indica se a visualização padrão deve aplicar máscara. |
@@ -1290,7 +1290,7 @@ Evidências, prova, cadeia de custódia, integridade, retenção, mascaramento, 
 
 #### Decisão
 
-O NoduOS deve adotar o Detalhamento de EvidenceReference v1 como documento técnico raiz complementar para especificar campos, relações, proibições, cadeia de custódia, integridade, retenção, mascaramento, visualização, exportação, quarentena, reprocessamento e auditoria de evidências.
+O NodeOS deve adotar o Detalhamento de EvidenceReference v1 como documento técnico raiz complementar para especificar campos, relações, proibições, cadeia de custódia, integridade, retenção, mascaramento, visualização, exportação, quarentena, reprocessamento e auditoria de evidências.
 
 Esta decisão complementa a DEC-182, que já aprovou EvidenceReference como contrato oficial de evidências e cadeia de custódia. Ela não altera o ownership dos módulos, não cria novo módulo e não transforma EvidenceReference em banco, storage público, payload bruto ou atalho de acesso.
 
@@ -1600,7 +1600,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -1613,7 +1613,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 

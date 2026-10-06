@@ -1,6 +1,6 @@
 00_BIBLIA_DO_PROJETO.md
 
-Bíblia do Projeto: NoduOS
+Bíblia do Projeto: NodeOS
 SaaS Modular de Gestão de Espaços e Segurança Unificada
 Versão
 Versão: 2.8
@@ -12,7 +12,7 @@ Tipo de documento: Fonte central de verdade do projeto
 1. Nome oficial do projeto e aplicativo
 Nome oficial:
 
-NoduOS
+NodeOS
 
 Descrição oficial:
 
@@ -26,14 +26,14 @@ O termo Building OS Modular Platform pode ser usado como conceito técnico, cate
 
 Identidade oficial inicial:
 
-      • Nome: NoduOS
+      • Nome: NodeOS
       • Conceito: Conexão que impulsiona.
       • Paleta principal: #1F2937, #00A37A e #F1F3F5.
       • Ideia central: conectar sistemas, dados e decisões em um fluxo inteligente de automação, segurança, acesso, operação e eficiência.
 
 Regra de nomenclatura:
 
-      • Documentos oficiais devem usar NoduOS como nome do app e do projeto.
+      • Documentos oficiais devem usar NodeOS como nome do app e do projeto.
       • A descrição “SaaS Modular de Gestão de Espaços e Segurança Unificada” deve permanecer como subtítulo ou descrição do produto.
       • A expressão Building OS deve permanecer como conceito técnico de posicionamento, não como nome comercial.
 
@@ -784,14 +784,14 @@ Regra que define o que um usuário pode visualizar ou executar.
        qualquer espaço físico conectado.
 
 30. Estado atual deste documento
-Este documento é a versão atualizada da Bíblia do Projeto, incorporando o nome oficial NoduOS, as fronteiras consolidadas de todos os módulos principais, a Revisão Geral de Consolidação da Arquitetura, o Catálogo de Contratos Públicos, a Matriz Técnica de Permissões por Contrato, a Matriz Técnica de Dados Sensíveis por Contrato, as decisões DEC-046 a DEC-193 e a blindagem de produção entre módulos.
+Este documento é a versão atualizada da Bíblia do Projeto, incorporando o nome oficial NodeOS, as fronteiras consolidadas de todos os módulos principais, a Revisão Geral de Consolidação da Arquitetura, o Catálogo de Contratos Públicos, a Matriz Técnica de Permissões por Contrato, a Matriz Técnica de Dados Sensíveis por Contrato, as decisões DEC-046 a DEC-193 e a blindagem de produção entre módulos.
 
 Ele deve ser usado como fonte central de verdade em todos os chats futuros deste projeto.
 
 Sempre que uma nova conversa for iniciada, o assistente deverá respeitar este documento antes de planejar qualquer módulo, regra, tela, fluxo ou arquitetura.
 
-30.1 Atualização consolidada: identidade oficial NoduOS
-Esta atualização registra NoduOS como nome oficial do app e do projeto.
+30.1 Atualização consolidada: identidade oficial NodeOS
+Esta atualização registra NodeOS como nome oficial do app e do projeto.
 
 A descrição funcional permanece:
 
@@ -809,11 +809,11 @@ A identidade visual oficial inicial registra:
 
 Decisão aplicada nesta atualização:
 
-     • DEC-154: Nome oficial do projeto e aplicativo como NoduOS.
+     • DEC-154: Nome oficial do projeto e aplicativo como NodeOS.
 
 Regra curta:
 
-  NoduOS é o nome. Building OS é o conceito. SaaS Modular de Gestão de Espaços e Segurança Unificada é a descrição.
+  NodeOS é o nome. Building OS é o conceito. SaaS Modular de Gestão de Espaços e Segurança Unificada é a descrição.
 
 31. Atualização consolidada: fronteira de Organizações
 Esta atualização consolida a fronteira oficial do módulo Organizações.
@@ -2571,7 +2571,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # Atualização consolidada: Relatórios / BI
 
-Relatórios / BI é o domínio analítico oficial do NoduOS.
+Relatórios / BI é o domínio analítico oficial do NodeOS.
 
 Ele cria e gerencia dashboards, widgets, indicadores, KPIs, relatórios, templates, filtros, consultas agregadas, snapshots, exportações autorizadas, agendamentos de relatório, compartilhamentos, logs de visualização, logs de exportação, insights e anomalias analíticas.
 
@@ -2607,13 +2607,13 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # Atualização consolidada: White-label
 
-White-label é o domínio oficial de identidade visual autorizada do NoduOS.
+White-label é o domínio oficial de identidade visual autorizada do NodeOS.
 
 Ele permite personalização de tema, marca, logo, cores, domínio, favicon, assets, templates visuais, preview, publicação, rollback, fallback e experiência visual por Master, Parceiro ou Organização, quando autorizado por Core Platform, licença, feature flag, permissão, escopo e política aplicável.
 
 White-label não altera regra de negócio, herança operacional, autorização, tenant, contexto, licença, plano, feature flag, módulo ativo, dados operacionais, segurança, LGPD, auditoria, financeiro, notificações, BI, marketplace ou execução de módulos donos.
 
-NoduOS permanece o nome oficial do app e do projeto. Marcas customizadas podem ser exibidas em contexto autorizado, mas não sobrescrevem a identidade raiz do projeto nem as decisões centrais.
+NodeOS permanece o nome oficial do app e do projeto. Marcas customizadas podem ser exibidas em contexto autorizado, mas não sobrescrevem a identidade raiz do projeto nem as decisões centrais.
 
 Domínios customizados exigem validação. Certificados e segredos usam referência segura. Assets e templates visuais exigem validação de Segurança e LGPD. Publicação, rollback e fallback são ações críticas, idempotentes, auditáveis e fail-closed.
 
@@ -2625,7 +2625,7 @@ Decisões aplicadas nesta atualização:
 
      • DEC-163: White-label como domínio oficial de identidade visual autorizada.
      • DEC-164: White-label não altera regra de negócio, autorização, licença, tenant ou contexto.
-     • DEC-165: NoduOS permanece nome oficial raiz mesmo com marcas customizadas.
+     • DEC-165: NodeOS permanece nome oficial raiz mesmo com marcas customizadas.
      • DEC-166: Domínio customizado e certificados exigem validação, referência segura e fail-closed.
      • DEC-167: Assets, uploads e templates visuais exigem validação de segurança e LGPD.
      • DEC-168: Templates visuais pertencem ao White-label, execução pertence ao módulo dono.
@@ -2634,7 +2634,7 @@ Decisões aplicadas nesta atualização:
 
 Próxima etapa recomendada: Matriz Técnica de Dados Sensíveis por Contrato.
 
-Motivo: após consolidar Master, todos os módulos principais do NoduOS ficam planejados e registrados na raiz. O próximo trabalho deve ser uma revisão cruzada dos documentos centrais para remover duplicidades, alinhar versões, revisar sequência de DEC, validar fronteiras entre módulos e preparar uma base final limpa para futura modelagem técnica, banco de dados, APIs, contratos, eventos e telas.
+Motivo: após consolidar Master, todos os módulos principais do NodeOS ficam planejados e registrados na raiz. O próximo trabalho deve ser uma revisão cruzada dos documentos centrais para remover duplicidades, alinhar versões, revisar sequência de DEC, validar fronteiras entre módulos e preparar uma base final limpa para futura modelagem técnica, banco de dados, APIs, contratos, eventos e telas.
 
 Frase guia da próxima etapa:
 
@@ -2646,7 +2646,7 @@ A próxima decisão nova deve começar em DEC-193, salvo se o arquivo 03_DECISOE
 
 # Atualização consolidada: Master
 
-Master representa o domínio oficial de governança superior da plataforma NoduOS.
+Master representa o domínio oficial de governança superior da plataforma NodeOS.
 
 Ele permite ao dono da plataforma governar limites superiores, políticas administrativas, parceiros, módulos, planos comerciais, licenças comerciais, white-label, marketplace, integrações globais e visões administrativas autorizadas, sem substituir o Core Platform e sem executar regra operacional de módulos donos.
 
@@ -2687,7 +2687,7 @@ Status: Aprovado para uso como raiz consolidada.
 Data: 2026-06-25
 Decisões aplicadas: DEC-179 a DEC-183.
 
-Esta atualização encerra a etapa de revisão geral da raiz do NoduOS e consolida os ajustes necessários para que a plataforma avance para contratos, eventos, APIs, telas, banco de dados e modelagem técnica sem perder modularidade.
+Esta atualização encerra a etapa de revisão geral da raiz do NodeOS e consolida os ajustes necessários para que a plataforma avance para contratos, eventos, APIs, telas, banco de dados e modelagem técnica sem perder modularidade.
 
 Regra central preservada:
 
@@ -2772,7 +2772,7 @@ A raiz fica consolidada para avançar. O próximo trabalho recomendado não é n
 
 # Atualização consolidada: Catálogo de Contratos Públicos
 
-Esta atualização consolida o Catálogo de Contratos Públicos como documento técnico oficial complementar da raiz do NoduOS.
+Esta atualização consolida o Catálogo de Contratos Públicos como documento técnico oficial complementar da raiz do NodeOS.
 
 O catálogo não é implementação, banco de dados, migration, endpoint final de framework, DTO técnico, tela ou criação de novo módulo. Ele define a fronteira pública de comunicação entre módulos antes da modelagem técnica detalhada.
 
@@ -2888,7 +2888,7 @@ Próxima etapa recomendada: Matriz Técnica de Dados Sensíveis por Contrato.
 
 # Atualização consolidada: Matriz Técnica de Dados Sensíveis por Contrato
 
-Esta atualização consolida a Matriz Técnica de Dados Sensíveis por Contrato como documento técnico raiz complementar do NoduOS.
+Esta atualização consolida a Matriz Técnica de Dados Sensíveis por Contrato como documento técnico raiz complementar do NodeOS.
 
 Arquivo oficial adicionado:
 
@@ -2929,7 +2929,7 @@ Próxima etapa recomendada: Detalhamento de SecretReference.
 
 Resumo da atualização:
 
-- O EventEnvelope v1 passa a ser o padrão transversal obrigatório para eventos públicos intermodulares do NoduOS.
+- O EventEnvelope v1 passa a ser o padrão transversal obrigatório para eventos públicos intermodulares do NodeOS.
 - Todo evento entre módulos, evento entregue por webhook autorizado, evento externo normalizado, evento técnico de retry, evento de dead-letter, evento de quarentena e evento usado por auditoria, BI, segurança, LGPD ou suporte deve respeitar o EventEnvelope v1.
 - Evento não é comando, não é banco compartilhado, não transporta domínio completo e não cria autorização nova.
 - `authorization_decision_reference`, quando presente, referencia decisão original do Core Platform e nunca autoriza nova ação por conta própria.
@@ -3020,13 +3020,13 @@ A raiz passa a estar atualizada com o Detalhamento de SecretReference v1 e pront
 
 ## Impacto na visão do produto
 
-O NoduOS preserva seu objetivo de ser um SaaS modular para espaços físicos conectados porque segredos passam a ser tratados como infraestrutura crítica transversal, sem quebrar a modularidade entre Core, Gateway, Dispositivos, Controle de Acesso, Câmeras, Alarmes, Financeiro, White-label, Marketplace, Notificações, Suporte, Segurança e Auditoria.
+O NodeOS preserva seu objetivo de ser um SaaS modular para espaços físicos conectados porque segredos passam a ser tratados como infraestrutura crítica transversal, sem quebrar a modularidade entre Core, Gateway, Dispositivos, Controle de Acesso, Câmeras, Alarmes, Financeiro, White-label, Marketplace, Notificações, Suporte, Segurança e Auditoria.
 
 O segredo permanece sob o módulo dono e sob política. A plataforma continua API-first, event-driven, multi-tenant, auditável, white-label e preparada para integrações físicas sem transformar contratos públicos em cofres improvisados.
 
 ## Regra transversal: AuthorizationDecision v1
 
-O NoduOS adota AuthorizationDecision v1 como padrão conceitual oficial do Core Platform para decisões de autorização estrutural, contextual, temporal, modular, sensível e crítica.
+O NodeOS adota AuthorizationDecision v1 como padrão conceitual oficial do Core Platform para decisões de autorização estrutural, contextual, temporal, modular, sensível e crítica.
 
 AuthorizationDecision decide se uma ação específica pode ocorrer agora, dentro de tenant, contexto, ator, recurso, ação, escopo, política, licença, feature flag, finalidade, sensibilidade e janela temporal definidos.
 
@@ -3038,7 +3038,7 @@ Ação crítica sem AuthorizationDecision válida deve falhar fechado.
 
 ## Regra transversal: ResourceReference v1
 
-O NoduOS adota ResourceReference v1 como padrão transversal oficial para apontar recursos entre módulos sem transferir domínio.
+O NodeOS adota ResourceReference v1 como padrão transversal oficial para apontar recursos entre módulos sem transferir domínio.
 
 Todo recurso pertence ao módulo dono. Outros módulos podem apontar, solicitar autorização, solicitar leitura autorizada ou solicitar ação por contrato/API interna, mas não podem copiar entidade completa, acessar banco interno, usar payload bruto, vazar chave interna ou executar regra de domínio alheia.
 
@@ -3099,7 +3099,7 @@ Data: 2026-06-27.
 Decisão aplicada: DEC-197.
 Arquivo técnico raiz: `13_BLUEPRINT_TECNICO_APLICACAO_NODUOS.md`.
 
-O NoduOS adota o Blueprint técnico da aplicação como trilho oficial de transição entre governança arquitetural e programação.
+O NodeOS adota o Blueprint técnico da aplicação como trilho oficial de transição entre governança arquitetural e programação.
 
 O Blueprint não substitui a Bíblia, o Mapa de Módulos, as Regras de Arquitetura, as Decisões Oficiais, o Catálogo de Contratos, as Matrizes Técnicas ou os detalhamentos transversais. Ele organiza a implementação técnica preservando Core Platform obrigatório, modularidade final, contratos públicos versionados, tenant/contexto, AuthorizationDecision v1, ResourceReference v1, EventEnvelope v1, EvidenceReference v1, SecretReference v1, idempotência, fail-closed, auditoria, LGPD, baixa dependência entre módulos, hardware agnostic, white-label e mobile first.
 
@@ -3127,7 +3127,7 @@ Próxima etapa recomendada: Programação inicial do Core Platform orientada pel
 
 # Atualização consolidada: DEC-198 - Referência Git canônica pré-runtime
 
-O NoduOS passa a registrar formalmente a branch remota `official/pre-runtime-foundation-v1` como referência Git canônica para continuidade técnica pré-runtime.
+O NodeOS passa a registrar formalmente a branch remota `official/pre-runtime-foundation-v1` como referência Git canônica para continuidade técnica pré-runtime.
 
 Essa decisão foi necessária porque o `origin/main` remoto possui histórico divergente e sem ancestral comum com a linha local oficial auditada.
 
@@ -3149,7 +3149,7 @@ Tag marco: pre-runtime-foundation-v1
 
 Enquanto `origin/main` não for reconciliado por decisão própria, prompts, payloads, auditorias, blocos de programação e continuidade técnica devem usar `official/pre-runtime-foundation-v1` como referência Git oficial.
 
-É proibido fazer pull, merge, rebase ou force push sobre `origin/main` para programação do NoduOS sem bloco próprio de reconciliação.
+É proibido fazer pull, merge, rebase ou force push sobre `origin/main` para programação do NodeOS sem bloco próprio de reconciliação.
 
 Decisão aplicada:
 
@@ -3182,7 +3182,7 @@ official/pre-runtime-foundation-v1
 
 ## Regra operacional
 
-Enquanto `origin/main` permanecer divergente, a branch oficial do NoduOS é `official/pre-runtime-foundation-v1`.
+Enquanto `origin/main` permanecer divergente, a branch oficial do NodeOS é `official/pre-runtime-foundation-v1`.
 
 `origin/main` é histórico remoto preservado, não trilho canônico de programação. Nenhum pull, merge, rebase ou force push sobre `origin/main` deve ser feito sem decisão e bloco próprios de reconciliação.
 
@@ -3195,7 +3195,7 @@ Commit DEC-198: e87b8c0
 Commit completo DEC-198: e87b8c060e455bcaebd337ac6f781cf6af58d8d8
 Tag DEC-198: root-git-canonical-branch-dec-198-v1
 Tag marco pré-runtime: pre-runtime-foundation-v1
-Remote: git@github.com:mmserver2/NoduOS.git
+Remote: git@github.com:mmserver2/NodeOS.git
 origin/main preservado: 73456a10720852456d074931d964361a3cdcb83a
 ```
 
