@@ -523,10 +523,14 @@ async function handlePrivate(req, res, url, correlationId) {
     const body = await readJson(req);
     const organizationName = body.organizationName===null?null:text(body.organizationName, "organizationName", 120);
     const primaryColor = body.primaryColor===null?null:text(body.primaryColor, "primaryColor", 7);
+    const secondaryColor = body.secondaryColor===null?null:text(body.secondaryColor, "secondaryColor", 7);
+    const logoUrl = body.logoUrl===null?null:text(body.logoUrl, "logoUrl", 2048);
     if (primaryColor!==null&&!/^#[0-9A-F]{6}$/i.test(primaryColor)) fail(400, "VALIDATION_ERROR", "cor primária inválida");
+    if (secondaryColor!==null&&!/^#[0-9A-F]{6}$/i.test(secondaryColor)) fail(400, "VALIDATION_ERROR", "cor secundária inválida");
+    if (logoUrl!==null&&!/^https:\/\/[^\s]+$/i.test(logoUrl)) fail(400, "VALIDATION_ERROR", "logo deve usar um endereço HTTPS válido");
     if(!Number.isSafeInteger(body.version)||body.version<1)fail(400,'VERSION_REQUIRED','Recarregue a identidade antes de salvar');
     let result;
-    try{result=await withTenant(session,async client=>(await client.query('SELECT core.save_context_brand($1,$2,$3,$4) AS brand',[organizationName,primaryColor,body.version,correlationId])).rows[0].brand);}catch(error){throw mapHierarchyError(error);}
+    try{result=await withTenant(session,async client=>(await client.query('SELECT core.save_context_brand($1,$2,$3,$4,$5,$6) AS brand',[organizationName,primaryColor,secondaryColor,logoUrl,body.version,correlationId])).rows[0].brand);}catch(error){throw mapHierarchyError(error);}
     send(res, 200, result, correlationId);
     return;
   }

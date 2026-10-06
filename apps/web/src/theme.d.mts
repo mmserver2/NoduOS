@@ -3,5 +3,5 @@ export const defaultBrand:Readonly<BrandShape>;
 export function isColor(value:unknown):boolean;
 export function contrast(a:string,b:string):number;
 export function mix(a:string,b:string,weight:number):string;
-export function themeTokens(input:string):Record<string,string>;
+export function themeTokens(input:string,secondaryInput?:string):Record<string,string>;
 export function resolveBrandLineage(layers:Array<{id:string;brand:Partial<BrandShape>}>):BrandShape & {sources:Record<string,string>};
