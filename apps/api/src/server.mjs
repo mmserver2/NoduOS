@@ -1,4 +1,5 @@
 import http from "node:http";
+import {hierarchyHandler,contextInfo,mapHierarchyError} from './hierarchy.mjs';
 import net from "node:net";
 import { networkInterfaces } from "node:os";
 import { validateRemoteNetwork, validateDeviceAddress, readBoundedText } from "../../../modules/condo-network/runtime.mjs";
@@ -129,6 +130,7 @@ function bearer(req) {
 function publicUser(row) {
   return { id: row.user_id, email: row.email, name: row.user_name, tenantId: row.tenant_id, tenantName: row.tenant_name, contextId: row.context_id, contextName: row.context_name, role: row.role, capabilities: [...(roleCapabilities[row.role] || new Set())] };
 }
+async function enrichedUser(row){const base=publicUser(row);const info=await contextInfo(withTenant,{tenantId:base.tenantId,contextId:base.contextId,userId:base.id});return {...base,capabilities:info.canProvision?[...base.capabilities,'hierarchy.read']:base.capabilities,contextKind:info.kind,parentContextId:info.parentId,canProvision:info.canProvision};}
 
 async function authenticate(req) {
   const accessToken = bearer(req);
@@ -136,7 +138,7 @@ async function authenticate(req) {
   const result = await query("SELECT * FROM core.get_session($1, 'access')", [tokenHash(accessToken)]);
   if (result.rowCount !== 1) fail(401, "SESSION_INVALID", "Sessão inválida ou expirada");
   const row = result.rows[0];
-  return { sessionId: row.session_id, tenantId: row.tenant_id, contextId: row.context_id, userId: row.user_id, role: row.role, user: publicUser(row) };
+  return { sessionId: row.session_id, tenantId: row.tenant_id, contextId: row.context_id, userId: row.user_id, role: row.role, user: await enrichedUser(row) };
 }
 
 function requireCapability(session, capability) {
@@ -206,7 +208,7 @@ async function handlePublic(req, res, url, correlationId) {
     if (!membership) fail(403, "CONTEXT_DENIED", "Nenhum contexto autorizado");
     const issued = await issueSession(users.rows[0], membership);
     metrics.loginsOk += 1;
-    send(res, 200, { accessToken: issued.access, expiresIn: issued.expiresIn, user: publicUser({ ...users.rows[0], ...membership }) }, correlationId, { "set-cookie": refreshCookie(issued.refresh) });
+    send(res, 200, { accessToken: issued.access, expiresIn: issued.expiresIn, user: await enrichedUser({ ...users.rows[0], ...membership }) }, correlationId, { "set-cookie": refreshCookie(issued.refresh) });
     return true;
   }
   if (key === "POST /v1/auth/refresh") {
@@ -226,7 +228,7 @@ async function handlePublic(req, res, url, correlationId) {
         accessTtlSeconds:config.accessTtlSeconds, refreshTtlSeconds:config.refreshTtlSeconds});
       await audit(client, scope, "auth.session.refreshed", "UserSession", row.session_id, correlationId);
     });
-    send(res, 200, { accessToken: nextAccess, expiresIn: config.accessTtlSeconds, user: publicUser(row) }, correlationId, { "set-cookie": refreshCookie(nextRefresh) });
+    send(res, 200, { accessToken: nextAccess, expiresIn: config.accessTtlSeconds, user: await enrichedUser(row) }, correlationId, { "set-cookie": refreshCookie(nextRefresh) });
     return true;
   }
   return false;
@@ -297,7 +299,7 @@ async function moduleCollection(req, res, session, correlationId, moduleId, reso
   requireModuleResource(moduleId, resource);
   requireCapability(session, `${moduleId}.read`);
   const outcome = await withTenant(session, async (client) => {
-    const entitlement = await client.query("SELECT enabled FROM core.module_entitlements WHERE tenant_id=$1 AND context_id=$2 AND module_id=$3", [session.tenantId,session.contextId,moduleId]);
+    const entitlement = await client.query("SELECT true AS enabled FROM core.effective_modules() WHERE module_id=$1", [moduleId]);
     if (!entitlement.rows[0]?.enabled) fail(403, "MODULE_DISABLED", "Módulo não contratado para este contexto");
     if (req.method === "GET") {
       const rows = await client.query("SELECT id,status,data,created_at,updated_at FROM ops.module_records WHERE tenant_id=$1 AND context_id=$2 AND module_id=$3 AND resource=$4 ORDER BY created_at DESC LIMIT 300", [session.tenantId,session.contextId,moduleId,resource]);
@@ -399,6 +401,7 @@ async function condominiumOnboarding(req,res,url,session,correlationId) {
     const rows=await withTenant(session,(client)=>client.query("SELECT c.*, (SELECT count(*)::int FROM ops.devices d WHERE d.tenant_id=c.tenant_id AND d.context_id=c.context_id AND d.condominium_id=c.id) AS device_count, t.id AS tunnel_id,t.status AS tunnel_status,t.remote_subnet,t.router_ip FROM ops.condominiums c LEFT JOIN LATERAL (SELECT id,status,remote_subnet,router_ip FROM ops.network_tunnels WHERE tenant_id=c.tenant_id AND context_id=c.context_id AND condominium_id=c.id ORDER BY created_at DESC LIMIT 1) t ON true WHERE c.tenant_id=$1 AND c.context_id=$2 ORDER BY c.created_at DESC",[session.tenantId,session.contextId]));send(res,200,{items:rows.rows},correlationId);return true;
   }
   if(url.pathname==="/v1/condominiums"&&req.method==="POST"){
+    if(session.user.parentContextId||session.user.contextKind==='master'||session.user.contextKind==='partner')fail(409,'USE_HIERARCHY','Crie o cliente pela carteira do parceiro. No contexto do cliente, use o cadastro já provisionado.');
     requireCapability(session,"condo.management.write");const body=await readJson(req);const name=text(body.name,"name",120);const document=text(body.document,"document",32,false);const address=text(body.address,"address",240,false);const city=text(body.city,"city",100,false);const state=text(body.state,"state",2,false)?.toUpperCase()||null;
     const outcome=await withTenant(session,(client)=>idempotent(client,req,session,"condo.management.create",{ name, document, address, city, state },async()=>{const id=randomUUID();const result=await client.query("INSERT INTO ops.condominiums(id,tenant_id,context_id,name,document,address,city,state,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[id,session.tenantId,session.contextId,name,document,address,city,state,session.userId]);await audit(client,session,"condominium.created","Condominium",id,correlationId,{name});return {status:201,body:result.rows[0]};}));send(res,outcome.status,outcome.body,correlationId);return true;
   }
@@ -441,11 +444,27 @@ async function networkWizard(req,res,url,session,correlationId) {
   fail(405,"METHOD_NOT_ALLOWED","Método não permitido");
 }
 
+const handleHierarchy=hierarchyHandler({withTenant,readJson,send,fail,idempotent,commercialModules});
 async function handlePrivate(req, res, url, correlationId) {
   const session = await authenticate(req);
+  if(await handleHierarchy(req,res,url,session,correlationId))return;
   const key = routeKey(req.method, url.pathname);
+  if(key==='GET /v1/auth/contexts'){
+    const result=await query('SELECT * FROM core.get_login_contexts($1)',[session.userId]);const items=[];
+    for(const row of result.rows.filter(row=>row.tenant_id===session.tenantId).slice(0,100)){
+      try{items.push(await contextInfo(withTenant,{tenantId:row.tenant_id,contextId:row.context_id,userId:session.userId}));}catch(error){if(error.status!==403)throw error;}
+    }
+    send(res,200,{items},correlationId);return;
+  }
+  if(key==='POST /v1/auth/context'){
+    sameOrigin(req);const body=await readJson(req);if(!safeUuid(body.contextId))fail(400,'VALIDATION_ERROR','Contexto inválido');
+    const access=token(32),refresh=token(48);
+    try{await withTenant(session,client=>client.query('SELECT core.switch_context($1,$2,$3,$4,$5,$6,$7,$8)',[session.sessionId,body.contextId,tokenHash(bearer(req)),tokenHash(access),tokenHash(refresh),config.accessTtlSeconds,config.refreshTtlSeconds,correlationId]));}catch(error){throw mapHierarchyError(error);}
+    const row=(await query("SELECT * FROM core.get_session($1,'access')",[tokenHash(access)])).rows[0];
+    send(res,200,{accessToken:access,expiresIn:config.accessTtlSeconds,user:await enrichedUser(row)},correlationId,{'set-cookie':refreshCookie(refresh)});return;
+  }
   if (key === "GET /v1/ui/modules") {
-    const result=await withTenant(session,client=>client.query("SELECT module_id FROM core.module_entitlements WHERE tenant_id=$1 AND context_id=$2 AND enabled=true",[session.tenantId,session.contextId]));
+    const result=await withTenant(session,client=>client.query("SELECT module_id FROM core.effective_modules()"));
     send(res,200,{items:result.rows.map(row=>row.module_id).filter(id=>commercialModules.includes(id))},correlationId);
     return;
   }
@@ -481,21 +500,19 @@ async function handlePrivate(req, res, url, correlationId) {
   }
   if (key === "GET /v1/settings") {
     requireCapability(session, "settings.read");
-    const result = await withTenant(session, (client) => client.query("SELECT organization_name,primary_color,updated_at FROM ops.settings WHERE tenant_id=$1 AND context_id=$2", [session.tenantId, session.contextId]));
-    send(res, 200, result.rows[0] || { organization_name: session.user.contextName, primary_color: "#00A37A" }, correlationId);
+    const result = await withTenant(session, (client) => client.query("SELECT core.effective_brand() AS brand"));
+    send(res, 200, result.rows[0].brand, correlationId);
     return;
   }
   if (key === "PUT /v1/settings") {
     requireCapability(session, "settings.write");
     const body = await readJson(req);
-    const organizationName = text(body.organizationName, "organizationName", 120);
-    const primaryColor = text(body.primaryColor, "primaryColor", 7);
-    if (!/^#[0-9A-F]{6}$/i.test(primaryColor)) fail(400, "VALIDATION_ERROR", "cor primária inválida");
-    const result = await withTenant(session, async (client) => {
-      const updated = await client.query("INSERT INTO ops.settings (tenant_id,context_id,organization_name,primary_color) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id,context_id) DO UPDATE SET organization_name=excluded.organization_name,primary_color=excluded.primary_color,updated_at=now() RETURNING organization_name,primary_color,updated_at", [session.tenantId, session.contextId, organizationName, primaryColor]);
-      await audit(client, session, "settings.updated", "OrganizationSettings", session.contextId, correlationId, { organizationName, primaryColor });
-      return updated.rows[0];
-    });
+    const organizationName = body.organizationName===null?null:text(body.organizationName, "organizationName", 120);
+    const primaryColor = body.primaryColor===null?null:text(body.primaryColor, "primaryColor", 7);
+    if (primaryColor!==null&&!/^#[0-9A-F]{6}$/i.test(primaryColor)) fail(400, "VALIDATION_ERROR", "cor primária inválida");
+    if(!Number.isSafeInteger(body.version)||body.version<1)fail(400,'VERSION_REQUIRED','Recarregue a identidade antes de salvar');
+    let result;
+    try{result=await withTenant(session,async client=>(await client.query('SELECT core.save_context_brand($1,$2,$3,$4) AS brand',[organizationName,primaryColor,body.version,correlationId])).rows[0].brand);}catch(error){throw mapHierarchyError(error);}
     send(res, 200, result, correlationId);
     return;
   }

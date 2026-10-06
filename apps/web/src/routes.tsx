@@ -5,6 +5,7 @@ const field = (key: string, label: string, optional = false): RouteField => ({ k
 const moduleRoute = (moduleId: string, id: string, label: string, icon: string, description: string, fields: RouteField[], columns: string[]): AppRoute => ({ id, label, icon, description, moduleId, resource: id, fields, columns, capability: `${moduleId}.read` });
 
 export const appRoutes: readonly AppRoute[] = [
+  {id:'hierarchy',label:'Parceiros e clientes',icon:'▦',description:'Provisionamento e hierarquia de ambientes',capability:'hierarchy.read',moduleId:'core',core:true},
   { id: "overview", label: "Visão geral", icon: "◉", description: "Resumo operacional do ambiente", capability: "overview.read", moduleId: "core", core: true },
   { id: "spaces", label: "Estrutura", icon: "⌂", description: "Blocos, unidades e áreas comuns", capability: "spaces.read", moduleId: "core", core: true },
   { id: "people", label: "Pessoas", icon: "◎", description: "Identidades e vínculos autorizados", capability: "people.read", moduleId: "core", core: true },

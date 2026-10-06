@@ -19,7 +19,7 @@ test("import rejects out-of-scope, network, broadcast and router addresses",()=>
 test("entitlement checks bind tenant and context and fail closed",async()=>{
   let parameters;const client={async query(sql,values){parameters=values;return {rows:[{module_id:"condo.network"}]};}};
   await requireEnabledModules(client,{tenantId:"tenant",contextId:"context"},["condo.network"]);
-  assert.deepEqual(parameters,["tenant","context",["condo.network"]]);
+  assert.deepEqual(parameters,[["condo.network"]]); // SQL function resolves trusted transaction scope and ancestor limits.
   await assert.rejects(requireEnabledModules(client,{tenantId:"tenant",contextId:"context"},["condo.network","condo.devices"]),{status:403,code:"MODULE_DISABLED"});
 });
 test("credential fingerprints preserve whitespace and bind changes without raw storage",()=>{

@@ -1,6 +1,6 @@
 import {createHmac} from "node:crypto";
 export async function requireEnabledModules(client,scope,moduleIds) {
-  const result=await client.query("SELECT module_id FROM core.module_entitlements WHERE tenant_id=$1 AND context_id=$2 AND enabled=true AND module_id=ANY($3::text[])",[scope.tenantId,scope.contextId,[...new Set(moduleIds)]]);
+  const result=await client.query("SELECT module_id FROM core.effective_modules() WHERE module_id=ANY($1::text[])",[[...new Set(moduleIds)]]);
   const enabled=new Set(result.rows.map(row=>row.module_id));
   if(moduleIds.some(id=>!enabled.has(id)))throw Object.assign(new Error("Módulo não habilitado neste contexto"),{status:403,code:"MODULE_DISABLED"});
 }
