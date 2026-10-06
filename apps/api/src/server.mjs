@@ -9,12 +9,13 @@ import { config } from "./config.mjs";
 import { closePool, query, withTenant } from "./db.mjs";
 import { safeIdempotencyKey, safeUuid, token, tokenHash, verifyPassword } from "./security.mjs";
 import { executeIdempotent } from "./idempotency.mjs";
+import { rotateSession } from "../../../modules/core-platform/runtime.mjs";
+import { commercialModules, requireModuleResource, protectedModuleField, publicModuleRecord } from "./module-registry.mjs";
 
 const startedAt = Date.now();
 const metrics = { requests: 0, errors: 0, loginsOk: 0, loginsDenied: 0 };
 const rateBuckets = new Map();
 const execFile = promisify(execFileCallback);
-const commercialModules = ["condo.management","condo.network","condo.residents","condo.visitors","condo.access","condo.reservations","condo.deliveries","condo.occurrences","condo.maintenance","condo.communication","condo.documents","condo.assemblies","condo.finance","condo.cameras","condo.devices","condo.notifications","condo.support","condo.partners"];
 const moduleCapabilities = (write) => commercialModules.flatMap((moduleId) => write ? [`${moduleId}.read`,`${moduleId}.write`] : [`${moduleId}.read`]);
 const roleCapabilities = Object.freeze({
   owner: new Set(["overview.read", "spaces.read", "spaces.write", "people.read", "people.write", "devices.read", "devices.write", "settings.read", "settings.write", "audit.read", ...moduleCapabilities(true)]),
@@ -216,8 +217,9 @@ async function handlePublic(req, res, url, correlationId) {
     const nextRefresh = token(48);
     const scope = { tenantId: row.tenant_id, contextId: row.context_id, userId: row.user_id };
     await withTenant(scope, async (client) => {
-      const updated = await client.query("UPDATE core.user_sessions SET access_token_hash=$1,refresh_token_hash=$2,access_expires_at=now()+($3||' seconds')::interval,refresh_expires_at=now()+($4||' seconds')::interval,last_seen_at=now() WHERE id=$5 AND revoked_at IS NULL", [tokenHash(nextAccess), tokenHash(nextRefresh), config.accessTtlSeconds, config.refreshTtlSeconds, row.session_id]);
-      if (updated.rowCount !== 1) fail(401, "REFRESH_INVALID", "Sessão expirada");
+      await rotateSession(client, {sessionId:row.session_id, ...scope,
+        previousRefreshHash:tokenHash(refresh), nextAccessHash:tokenHash(nextAccess), nextRefreshHash:tokenHash(nextRefresh),
+        accessTtlSeconds:config.accessTtlSeconds, refreshTtlSeconds:config.refreshTtlSeconds});
       await audit(client, scope, "auth.session.refreshed", "UserSession", row.session_id, correlationId);
     });
     send(res, 200, { accessToken: nextAccess, expiresIn: config.accessTtlSeconds, user: publicUser(row) }, correlationId, { "set-cookie": refreshCookie(nextRefresh) });
@@ -277,6 +279,7 @@ function safeModuleData(body) {
   if (entries.length === 0 || entries.length > 32) fail(400, "VALIDATION_ERROR", "quantidade de campos inválida");
   const data = {};
   for (const [key, value] of entries) {
+    if (protectedModuleField(key)) fail(400, "MODULE_FIELD_FORBIDDEN", "Campo reservado ou sensível exige contrato específico");
     if (!/^[a-z][a-z0-9_]{0,39}$/.test(key)) fail(400, "VALIDATION_ERROR", "campo inválido");
     if (value !== null && !["string","number","boolean"].includes(typeof value)) fail(400, "VALIDATION_ERROR", `${key} inválido`);
     if (typeof value === "string" && value.trim().length > 1000) fail(400, "VALIDATION_ERROR", `${key} excede o limite`);
@@ -287,14 +290,14 @@ function safeModuleData(body) {
 }
 
 async function moduleCollection(req, res, session, correlationId, moduleId, resource) {
-  if (!commercialModules.includes(moduleId) || !/^[a-z][a-z0-9-]{1,39}$/.test(resource)) fail(404, "MODULE_NOT_FOUND", "Módulo não encontrado");
+  requireModuleResource(moduleId, resource);
   requireCapability(session, `${moduleId}.read`);
   const outcome = await withTenant(session, async (client) => {
     const entitlement = await client.query("SELECT enabled FROM core.module_entitlements WHERE tenant_id=$1 AND context_id=$2 AND module_id=$3", [session.tenantId,session.contextId,moduleId]);
     if (!entitlement.rows[0]?.enabled) fail(403, "MODULE_DISABLED", "Módulo não contratado para este contexto");
     if (req.method === "GET") {
       const rows = await client.query("SELECT id,status,data,created_at,updated_at FROM ops.module_records WHERE tenant_id=$1 AND context_id=$2 AND module_id=$3 AND resource=$4 ORDER BY created_at DESC LIMIT 300", [session.tenantId,session.contextId,moduleId,resource]);
-      return { status: 200, body: { items: rows.rows.map((row) => ({ id: row.id, status: row.status, created_at: row.created_at, updated_at: row.updated_at, ...row.data })) } };
+      return { status: 200, body: { items: rows.rows.map(publicModuleRecord) } };
     }
     if (req.method === "POST") {
       requireCapability(session, `${moduleId}.write`);
@@ -303,7 +306,7 @@ async function moduleCollection(req, res, session, correlationId, moduleId, reso
         const id = randomUUID();
         const created = await client.query("INSERT INTO ops.module_records(id,tenant_id,context_id,module_id,resource,status,data,created_by) VALUES($1,$2,$3,$4,$5,'active',$6::jsonb,$7) RETURNING id,status,data,created_at", [id,session.tenantId,session.contextId,moduleId,resource,JSON.stringify(data),session.user.id]);
         await audit(client, session, "module.record.created", `${moduleId}:${resource}`, id, correlationId, { moduleId, resource });
-        const row = created.rows[0]; return { status: 201, body: { id: row.id, status: row.status, created_at: row.created_at, ...row.data } };
+        const row = created.rows[0]; return { status: 201, body: publicModuleRecord(row) };
       });
     }
     fail(405, "METHOD_NOT_ALLOWED", "Método não permitido");

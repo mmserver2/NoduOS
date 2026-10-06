@@ -1,6 +1,7 @@
-import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { appRoutes, type AppRoute, type RouteId } from "./routes.js";
+import { createSingleFlight } from "./session-refresh.js";
 import "./styles.css";
 
 interface User {
@@ -31,18 +32,27 @@ function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedCondoId,setSelectedCondoId]=useState(()=>localStorage.getItem("noduos.condominium")||"");
 
-  const refresh = useCallback(async () => {
+  const sessionRevision = useRef(0);
+  const loggingOut = useRef(false);
+  const refresh = useMemo(() => createSingleFlight(async () => {
+    if (loggingOut.current) return null;
+    const revision = sessionRevision.current;
     try {
       const next = await request<Session>("/v1/auth/refresh", { method: "POST", headers: { "x-noduos-csrf": "1" } });
-      setSession(next);
+      if (revision === sessionRevision.current) setSession(next);
       return next;
     } catch {
-      setSession(null);
+      if (revision === sessionRevision.current) setSession(null);
       return null;
-    } finally { setBooting(false); }
-  }, []);
+    } finally { if (revision === sessionRevision.current) setBooting(false); }
+  }), []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh.run(); }, [refresh]);
+  useEffect(() => {
+    if (!session) return;
+    const timer = setTimeout(() => { if (!loggingOut.current) void refresh.run(); }, Math.max(5000, (session.expiresIn - 60) * 1000));
+    return () => clearTimeout(timer);
+  }, [session, refresh]);
   const allowedRoutes = useMemo(() => appRoutes.filter((route) => session?.user.capabilities.includes(route.capability)), [session]);
   const route: AppRoute =
     allowedRoutes.find((item) => item.id === routeId) ??
@@ -50,10 +60,17 @@ function App() {
     appRoutes[0]!;
 
   if (booting) return <main className="center-screen"><div className="spinner"/><p>Conectando ao NodeOS…</p></main>;
-  if (!session) return <Login onAuthenticated={(next) => { setSession(next); setRouteId("overview"); }} />;
+  if (!session) return <Login onAuthenticated={(next) => { sessionRevision.current++; loggingOut.current = false; setSession(next); setRouteId("overview"); }} />;
 
   async function logout() {
-    try { await request("/v1/auth/logout", { method: "POST", headers: { "x-noduos-csrf": "1" } }, session!.accessToken); } finally { setSession(null); }
+    if (loggingOut.current) return;
+    loggingOut.current = true;
+    sessionRevision.current++;
+    // Wait for any rotation already in flight, then revoke its resulting token.
+    const pending = refresh.pending();
+    const latest = pending ? await pending : session;
+    try { await request("/v1/auth/logout", { method: "POST", headers: { "x-noduos-csrf": "1" } }, latest?.accessToken || session!.accessToken); }
+    finally { setSession(null); setBooting(false); }
   }
 
   return <div className="app-shell">
@@ -65,7 +82,7 @@ function App() {
     <main className="workspace">
       <header><div><p className="eyebrow">Operação conectada</p><h1>{route.label}</h1><p>{route.description}</p></div><div className="user-menu"><span>{session.user.name}</span><button onClick={() => void logout()}>Sair</button></div></header>
       {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice(null)}>×</button></div>}
-      <Page route={route} session={session} notify={setNotice} selectedCondoId={selectedCondoId} selectCondo={(id)=>{setSelectedCondoId(id);localStorage.setItem("noduos.condominium",id);}} navigate={setRouteId}/>
+      <Page key={`${session.user.tenantId}:${session.user.contextId}:${route.id}`} route={route} session={session} notify={setNotice} selectedCondoId={selectedCondoId} selectCondo={(id)=>{setSelectedCondoId(id);localStorage.setItem("noduos.condominium",id);}} navigate={setRouteId}/>
     </main>
   </div>;
 }

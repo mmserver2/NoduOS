@@ -9,9 +9,10 @@
   "noduos": {
     "moduleType": "core",
     "commercialModule": false,
-    "stage": "foundation-only",
+    "stage": "structural-core-with-session-runtime",
+    "runtimeEntry": "runtime.mjs",
     "startsService": false,
-    "database": false,
+    "database": true,
     "functionalEndpoints": false
   }
 }
