@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const required = [
+  "apps/api/src/idempotency.mjs", "infra/migrations/005_idempotency_fingerprint.sql",
   "apps/api/package.json","apps/api/src/config.mjs","apps/api/src/db.mjs","apps/api/src/security.mjs","apps/api/src/server.mjs",
   "infra/migrations/001_runtime_core.sql","infra/deployment/noduos-api.service","infra/deployment/noduos.nginx.conf",
   "infra/scripts/backup-runtime.sh","infra/scripts/smoke-runtime.sh","tests/runtime/security.test.mjs","tests/runtime/contracts.test.mjs",

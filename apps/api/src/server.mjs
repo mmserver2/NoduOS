@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { config } from "./config.mjs";
 import { closePool, query, withTenant } from "./db.mjs";
 import { safeIdempotencyKey, safeUuid, token, tokenHash, verifyPassword } from "./security.mjs";
+import { executeIdempotent } from "./idempotency.mjs";
 
 const startedAt = Date.now();
 const metrics = { requests: 0, errors: 0, loginsOk: 0, loginsDenied: 0 };
@@ -141,18 +142,8 @@ async function audit(client, session, action, resourceType, resourceId, correlat
   await client.query("INSERT INTO core.audit_log (tenant_id, context_id, user_id, action, resource_type, resource_id, correlation_id, metadata) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)", [session.tenantId, session.contextId, session.userId, action, resourceType, resourceId, correlationId, JSON.stringify(metadata)]);
 }
 
-async function idempotent(client, req, session, operation, execute) {
-  const key = req.headers["idempotency-key"];
-  if (!safeIdempotencyKey(key)) fail(400, "IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key válido é obrigatório");
-  const inserted = await client.query("INSERT INTO core.idempotency_keys (tenant_id, context_id, operation, idempotency_key, created_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id", [session.tenantId, session.contextId, operation, key, session.userId]);
-  if (inserted.rowCount === 0) {
-    const replay = await client.query("SELECT response_status, response_body FROM core.idempotency_keys WHERE tenant_id=$1 AND context_id=$2 AND operation=$3 AND idempotency_key=$4", [session.tenantId, session.contextId, operation, key]);
-    if (replay.rowCount !== 1 || replay.rows[0].response_body === null) fail(409, "IDEMPOTENCY_IN_PROGRESS", "Operação idempotente em processamento");
-    return { status: replay.rows[0].response_status, body: replay.rows[0].response_body, replayed: true };
-  }
-  const outcome = await execute();
-  await client.query("UPDATE core.idempotency_keys SET response_status=$1, response_body=$2::jsonb, completed_at=now() WHERE id=$3", [outcome.status, JSON.stringify(outcome.body), inserted.rows[0].id]);
-  return { ...outcome, replayed: false };
+async function idempotent(client, req, session, operation, input, execute) {
+  return executeIdempotent(client, req.headers["idempotency-key"], session, operation, input, execute);
 }
 
 function routeKey(method, pathname) {
@@ -246,7 +237,7 @@ async function collection(req, res, session, correlationId, configItem) {
     requireCapability(session, `${configItem.name}.write`);
     const body = await readJson(req);
     const data = configItem.validate(body);
-    const outcome = await withTenant(session, async (client) => idempotent(client, req, session, `${configItem.name}.create`, async () => {
+    const outcome = await withTenant(session, async (client) => idempotent(client, req, session, `${configItem.name}.create`, data.values, async () => {
       const id = randomUUID();
       const values = [id, session.tenantId, session.contextId, ...data.values];
       const created = await client.query(configItem.insertSql, values);
@@ -308,7 +299,7 @@ async function moduleCollection(req, res, session, correlationId, moduleId, reso
     if (req.method === "POST") {
       requireCapability(session, `${moduleId}.write`);
       const data = safeModuleData(await readJson(req));
-      return idempotent(client, req, session, `${moduleId}.${resource}.create`, async () => {
+      return idempotent(client, req, session, `${moduleId}.${resource}.create`, data, async () => {
         const id = randomUUID();
         const created = await client.query("INSERT INTO ops.module_records(id,tenant_id,context_id,module_id,resource,status,data,created_by) VALUES($1,$2,$3,$4,$5,'active',$6::jsonb,$7) RETURNING id,status,data,created_at", [id,session.tenantId,session.contextId,moduleId,resource,JSON.stringify(data),session.user.id]);
         await audit(client, session, "module.record.created", `${moduleId}:${resource}`, id, correlationId, { moduleId, resource });
@@ -394,7 +385,7 @@ async function condominiumOnboarding(req,res,url,session,correlationId) {
   }
   if(url.pathname==="/v1/condominiums"&&req.method==="POST"){
     requireCapability(session,"condo.management.write");const body=await readJson(req);const name=text(body.name,"name",120);const document=text(body.document,"document",32,false);const address=text(body.address,"address",240,false);const city=text(body.city,"city",100,false);const state=text(body.state,"state",2,false)?.toUpperCase()||null;
-    const outcome=await withTenant(session,(client)=>idempotent(client,req,session,"condo.management.create",async()=>{const id=randomUUID();const result=await client.query("INSERT INTO ops.condominiums(id,tenant_id,context_id,name,document,address,city,state,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[id,session.tenantId,session.contextId,name,document,address,city,state,session.userId]);await audit(client,session,"condominium.created","Condominium",id,correlationId,{name});return {status:201,body:result.rows[0]};}));send(res,outcome.status,outcome.body,correlationId);return true;
+    const outcome=await withTenant(session,(client)=>idempotent(client,req,session,"condo.management.create",{ name, document, address, city, state },async()=>{const id=randomUUID();const result=await client.query("INSERT INTO ops.condominiums(id,tenant_id,context_id,name,document,address,city,state,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",[id,session.tenantId,session.contextId,name,document,address,city,state,session.userId]);await audit(client,session,"condominium.created","Condominium",id,correlationId,{name});return {status:201,body:result.rows[0]};}));send(res,outcome.status,outcome.body,correlationId);return true;
   }
   const match=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})(?:\/(discover|devices))?$/i);if(!match)return false;if(!safeUuid(match[1]))fail(400,"VALIDATION_ERROR","Condomínio inválido");const condominiumId=match[1];const action=match[2];
   const condoResult=await withTenant(session,(client)=>client.query("SELECT * FROM ops.condominiums WHERE id=$1 AND tenant_id=$2 AND context_id=$3",[condominiumId,session.tenantId,session.contextId]));const condo=condoResult.rows[0];if(!condo)fail(404,"NOT_FOUND","Condomínio não encontrado");
@@ -419,7 +410,7 @@ async function networkWizard(req,res,url,session,correlationId) {
   if(url.pathname==="/v1/network/tunnels"&&req.method==="POST"){
     requireCapability(session,"condo.network.write"); const body=await readJson(req); const condominiumId=text(body.condominiumId,"condominiumId",36);if(!safeUuid(condominiumId))fail(400,"VALIDATION_ERROR","Condomínio inválido"); const name=text(body.name,"name",120); const remoteSubnet=text(body.remoteSubnet,"remoteSubnet",32); const routerIp=text(body.routerIp,"routerIp",15); const interfaceName=text(body.interfaceName||"wg-nodeos","interfaceName",32);
     if(!cidr(remoteSubnet)||!ipv4(routerIp)||!/^wg-[A-Za-z0-9_.-]{1,28}$/.test(interfaceName)) fail(400,"VALIDATION_ERROR","Dados de rede inválidos");
-    const created=await withTenant(session,async(client)=>idempotent(client,req,session,"condo.network.tunnel.create",async()=>{const condo=await client.query("SELECT id FROM ops.condominiums WHERE id=$1 AND tenant_id=$2 AND context_id=$3",[condominiumId,session.tenantId,session.contextId]);if(!condo.rowCount)fail(404,"NOT_FOUND","Condomínio não encontrado");const existing=await client.query("SELECT id FROM ops.network_tunnels WHERE condominium_id=$1 AND status IN ('prepared','active','connected')",[condominiumId]);if(existing.rowCount)fail(409,"TUNNEL_ALREADY_EXISTS","Este condomínio já possui uma MikroTik em implantação");const used=await client.query("SELECT client_tunnel_address FROM ops.network_tunnels"); const taken=new Set(used.rows.map((row)=>row.client_tunnel_address)); let address=""; for(let i=2;i<255;i++){const candidate=`10.66.0.${i}/32`;if(!taken.has(candidate)){address=candidate;break;}} if(!address) fail(409,"POOL_EXHAUSTED","Pool WireGuard esgotado"); const id=randomUUID(); const result=await client.query("INSERT INTO ops.network_tunnels(id,tenant_id,context_id,condominium_id,name,interface_name,client_tunnel_address,remote_subnet,router_ip,status,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'prepared',$10) RETURNING *",[id,session.tenantId,session.contextId,condominiumId,name,interfaceName,address,remoteSubnet,routerIp,session.user.id]); await audit(client,session,"network.tunnel.created","WireGuardTunnel",id,correlationId,{condominiumId,remoteSubnet}); const row=result.rows[0]; return {status:201,body:{...row,mikrotikScript:mikrotikScript(row,profile),publicKeyCommand:publicKeyCommand(row)}};})); send(res,created.status,created.body,correlationId);return true;
+    const created=await withTenant(session,async(client)=>idempotent(client,req,session,"condo.network.tunnel.create",{ condominiumId, name, remoteSubnet, routerIp, interfaceName },async()=>{const condo=await client.query("SELECT id FROM ops.condominiums WHERE id=$1 AND tenant_id=$2 AND context_id=$3",[condominiumId,session.tenantId,session.contextId]);if(!condo.rowCount)fail(404,"NOT_FOUND","Condomínio não encontrado");const existing=await client.query("SELECT id FROM ops.network_tunnels WHERE condominium_id=$1 AND status IN ('prepared','active','connected')",[condominiumId]);if(existing.rowCount)fail(409,"TUNNEL_ALREADY_EXISTS","Este condomínio já possui uma MikroTik em implantação");const used=await client.query("SELECT client_tunnel_address FROM ops.network_tunnels"); const taken=new Set(used.rows.map((row)=>row.client_tunnel_address)); let address=""; for(let i=2;i<255;i++){const candidate=`10.66.0.${i}/32`;if(!taken.has(candidate)){address=candidate;break;}} if(!address) fail(409,"POOL_EXHAUSTED","Pool WireGuard esgotado"); const id=randomUUID(); const result=await client.query("INSERT INTO ops.network_tunnels(id,tenant_id,context_id,condominium_id,name,interface_name,client_tunnel_address,remote_subnet,router_ip,status,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'prepared',$10) RETURNING *",[id,session.tenantId,session.contextId,condominiumId,name,interfaceName,address,remoteSubnet,routerIp,session.user.id]); await audit(client,session,"network.tunnel.created","WireGuardTunnel",id,correlationId,{condominiumId,remoteSubnet}); const row=result.rows[0]; return {status:201,body:{...row,mikrotikScript:mikrotikScript(row,profile),publicKeyCommand:publicKeyCommand(row)}};})); send(res,created.status,created.body,correlationId);return true;
   }
   const match=url.pathname.match(/^\/v1\/network\/tunnels\/([0-9a-f-]{36})\/(activate|status)$/i); if(!match)return false;
   const [_,id,action]=match;
