@@ -12,7 +12,7 @@ import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
 import { config } from "./config.mjs";
 import { closePool, query, withTenant } from "./db.mjs";
-import { safeIdempotencyKey, safeUuid, token, tokenHash, verifyPassword } from "./security.mjs";
+import { hashPassword, safeIdempotencyKey, safeUuid, token, tokenHash, verifyPassword } from "./security.mjs";
 import { executeIdempotent } from "./idempotency.mjs";
 import { rotateSession } from "../../../modules/core-platform/runtime.mjs";
 import { commercialModules, requireModuleResource, protectedModuleField, publicModuleRecord } from "./module-registry.mjs";
@@ -130,7 +130,7 @@ function bearer(req) {
 function publicUser(row) {
   return { id: row.user_id, email: row.email, name: row.user_name, tenantId: row.tenant_id, tenantName: row.tenant_name, contextId: row.context_id, contextName: row.context_name, role: row.role, capabilities: [...(roleCapabilities[row.role] || new Set())] };
 }
-async function enrichedUser(row){const base=publicUser(row);const info=await contextInfo(withTenant,{tenantId:base.tenantId,contextId:base.contextId,userId:base.id});return {...base,capabilities:info.canProvision?[...base.capabilities,'hierarchy.read']:base.capabilities,contextKind:info.kind,parentContextId:info.parentId,canProvision:info.canProvision};}
+async function enrichedUser(row){const base=publicUser(row);const info=await contextInfo(withTenant,{tenantId:base.tenantId,contextId:base.contextId,userId:base.id});return {...base,capabilities:info.canProvision?[...base.capabilities,'hierarchy.read']:base.capabilities,contextKind:info.kind,parentContextId:info.parentId,canProvision:info.canProvision,initialPasswordRequired:Boolean(info.initialPasswordRequired)};}
 
 async function authenticate(req) {
   const accessToken = bearer(req);
@@ -447,7 +447,7 @@ async function networkWizard(req,res,url,session,correlationId) {
   fail(405,"METHOD_NOT_ALLOWED","Método não permitido");
 }
 
-const handleHierarchy=hierarchyHandler({withTenant,readJson,send,fail,idempotent,commercialModules});
+const handleHierarchy=hierarchyHandler({withTenant,readJson,send,fail,idempotent,commercialModules,hashPassword});
 async function handlePrivate(req, res, url, correlationId) {
   const session = await authenticate(req);
   if(await handleHierarchy(req,res,url,session,correlationId))return;
@@ -474,6 +474,17 @@ async function handlePrivate(req, res, url, correlationId) {
   if (key === "GET /v1/auth/me") {
     send(res, 200, { user: session.user }, correlationId);
     return;
+  }
+  if (key === "POST /v1/auth/initial-password") {
+    sameOrigin(req);
+    if(!session.user.initialPasswordRequired)fail(409,'INITIAL_PASSWORD_NOT_REQUIRED','A senha inicial já foi definida.');
+    const body=await readJson(req);const password=text(body.password,'Senha',128);
+    const confirmation=text(body.confirmation,'Confirmação',128);
+    if(password!==confirmation)fail(400,'PASSWORD_CONFIRMATION_MISMATCH','As senhas não coincidem.');
+    const next=await hashPassword(password);
+    try{await withTenant(session,client=>client.query('SELECT core.complete_initial_password($1,$2,$3,$4,$5)',[session.sessionId,next.salt,next.hash,JSON.stringify(next.params),correlationId]));}catch(error){throw mapHierarchyError(error);}
+    const refreshed=await enrichedUser({user_id:session.userId,email:session.user.email,user_name:session.user.name,tenant_id:session.tenantId,tenant_name:session.user.tenantName,context_id:session.contextId,context_name:session.user.contextName,role:session.role});
+    send(res,200,{user:refreshed},correlationId);return;
   }
   if (key === "POST /v1/auth/logout") {
     sameOrigin(req);

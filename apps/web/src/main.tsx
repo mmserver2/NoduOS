@@ -10,7 +10,7 @@ import {ContextSwitcher,HierarchyPage} from './Hierarchy.js';
 
 interface User {
   id: string; email: string; name: string; tenantId: string; tenantName: string;
-  contextId: string; contextName: string; role: string; capabilities: string[];contextKind?:string;canProvision?:boolean;parentContextId?:string|null;
+  contextId: string; contextName: string; role: string; capabilities: string[];contextKind?:string;canProvision?:boolean;parentContextId?:string|null;initialPasswordRequired?:boolean;
 }
 interface Session { accessToken: string; expiresIn: number; user: User; }
 interface ApiError { error?: { message?: string; correlationId?: string } }
@@ -71,6 +71,7 @@ function App() {
 
   if (booting) return <main className="center-screen"><div className="spinner"/><p>Conectando ao NodeOS…</p></main>;
   if (!session) return <Login onAuthenticated={(next) => { sessionRevision.current++; loggingOut.current = false; setSession(next); setRouteId("overview"); }} />;
+  if (session.user.initialPasswordRequired) return <InitialPassword session={session} onCompleted={user=>setSession({...session,user})}/>;
 
   async function logout() {
     if (loggingOut.current) return;
@@ -112,6 +113,12 @@ function Login({ onAuthenticated }: { onAuthenticated: (session: Session) => voi
     finally { setBusy(false); }
   }
 return <main className="login-shell"><form className="login-card" onSubmit={(event) => void submit(event)}><Brand/><p className="eyebrow">Conexão que impulsiona</p><h1>Acesse seu espaço</h1><p>Operação simples, conectada e segura.</p>{error && <div className="error" role="alert">{error}</div>}<label>E-mail<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}/></label><label>Senha<input required minLength={8} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}/></label><button className="primary" disabled={busy}>{busy ? "Validando…" : "Entrar"}</button><small>Sessão protegida, escopo por contexto e auditoria ativa.</small></form></main>;
+}
+
+function InitialPassword({session,onCompleted}:{session:Session;onCompleted:(user:User)=>void}){
+  const [password,setPassword]=useState('');const [confirmation,setConfirmation]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');
+  async function submit(event:FormEvent){event.preventDefault();setBusy(true);setError('');try{const result=await request<{user:User}>('/v1/auth/initial-password',{method:'POST',headers:{'x-noduos-csrf':'1'},body:JSON.stringify({password,confirmation})},session.accessToken);onCompleted(result.user);}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível definir a senha.');}finally{setBusy(false);}}
+  return <main className="login-shell"><form className="login-card" onSubmit={event=>void submit(event)}><Brand/><p className="eyebrow">Primeiro acesso</p><h1>Defina sua senha pessoal</h1><p>Você entrou com uma senha temporária. Crie agora uma senha exclusiva para sua conta.</p>{error&&<div className="error" role="alert">{error}</div>}<label>Nova senha<input required minLength={12} maxLength={128} autoComplete="new-password" type="password" value={password} onChange={event=>setPassword(event.target.value)}/></label><label>Confirme a nova senha<input required minLength={12} maxLength={128} autoComplete="new-password" type="password" value={confirmation} onChange={event=>setConfirmation(event.target.value)}/></label><button className="primary" disabled={busy}>{busy?'Salvando…':'Concluir acesso'}</button><small>A senha temporária deixa de funcionar assim que esta etapa for concluída.</small></form></main>;
 }
 
 function Brand() { return <div className="brand" aria-label="NodeOS"><span>Node</span><i>O</i><b>S</b></div>; }
