@@ -7,6 +7,7 @@ import "./design.css";
 import {BrandingProvider, BrandingSettings} from "./Branding.js";
 import {Navigation,QuickActions} from "./Navigation.js";
 import {ContextSwitcher,HierarchyPage} from './Hierarchy.js';
+import './resident.css';
 
 interface User {
   id: string; email: string; name: string; tenantId: string; tenantName: string;
@@ -88,6 +89,8 @@ function App() {
     try{const latest=refresh.pending()?await refresh.pending():session;const next=await request<Session>('/v1/auth/context',{method:'POST',headers:{'x-noduos-csrf':'1'},body:JSON.stringify({contextId})},latest?.accessToken||session!.accessToken);setSelectedCondoId('');localStorage.removeItem('noduos.condominium');setModules(null);setNotice(null);setRouteId('overview');setSession(next);}catch(reason){setNotice(reason instanceof Error?reason.message:'Não foi possível trocar o contexto');loggingOut.current=false;await refresh.run();}finally{loggingOut.current=false;setSwitching(false);}
   }
 
+  if(session.user.role==='viewer')return <BrandingProvider key={`${session.user.tenantId}:${session.user.contextId}`} token={session.accessToken} contextName={session.user.contextName}><ResidentApp session={session} onLogout={()=>void logout()}/></BrandingProvider>;
+
   return <BrandingProvider key={`${session.user.tenantId}:${session.user.contextId}`} token={session.accessToken} contextName={session.user.contextName}><div className="app-shell">
     <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
     <Navigation routes={allowedRoutes} active={route.id} onNavigate={setRouteId} contextName={session.user.contextName} role={session.user.role}/>
@@ -122,6 +125,14 @@ function InitialPassword({session,onCompleted}:{session:Session;onCompleted:(use
 }
 
 function Brand() { return <div className="brand" aria-label="NodeOS"><span>Node</span><i>O</i><b>S</b></div>; }
+
+interface ResidentNotice {id:string;name?:string;message?:string;created_at?:string}
+function ResidentApp({session,onLogout}:{session:Session;onLogout:()=>void}){
+ const [overview,setOverview]=useState<Record<string,number>|null>(null);const [noticeItems,setNotices]=useState<ResidentNotice[]>([]);const notices=noticeItems as [ResidentNotice,...ResidentNotice[]];const [tab,setTab]=useState<'home'|'mural'|'profile'>('home');const [error,setError]=useState('');
+ useEffect(()=>{let active=true;void request<Record<string,number>>('/v1/overview',{},session.accessToken).then(data=>{if(active)setOverview(data);}).catch(reason=>{if(active)setError(reason.message);});void request<{items:ResidentNotice[]}>('/v1/modules/condo.communication/notices',{},session.accessToken).then(data=>{if(active)setNotices(data.items.slice(0,10));}).catch(()=>{if(active)setNotices([]);});return()=>{active=false;};},[session.accessToken]);
+ const firstName=session.user.name.trim().split(/\s+/)[0]||session.user.name;
+ return <main className="resident-shell"><header className="resident-header"><div><span className="resident-kicker">SEU ESPAÇO</span><h1>{session.user.contextName}</h1></div><button className="resident-avatar" aria-label="Abrir perfil" onClick={()=>setTab('profile')}>{session.user.name.slice(0,2).toUpperCase()}</button></header>{error&&<div className="error" role="alert">{error}</div>}<section className="resident-welcome"><p>Olá, {firstName}</p><h2>Tudo do seu espaço, em um só lugar.</h2><small>Use os atalhos abaixo para acompanhar informações importantes.</small></section>{tab==='home'&&<><section className="resident-status"><span className="status-dot"/><div><strong>Espaço conectado</strong><small>Informações atualizadas conforme suas permissões.</small></div></section><section className="resident-grid"><article><span>◉</span><strong>{overview?.devices_online??0}</strong><small>equipamentos online</small></article><article><span>◎</span><strong>{overview?.people??0}</strong><small>pessoas no espaço</small></article></section><section className="resident-card"><p className="eyebrow">Mural</p><h2>Comunicados recentes</h2>{notices.length?<div className="resident-notice"><strong>{notices[0].name||'Novo comunicado'}</strong><p>{notices[0].message||'Há uma atualização disponível no mural do seu espaço.'}</p><button onClick={()=>setTab('mural')}>Ver mural</button></div>:<p className="resident-muted">Nenhum comunicado publicado ainda.</p>}</section><section className="resident-card"><p className="eyebrow">Acesso</p><h2>Seu acesso é gerenciado pelo espaço</h2><p className="resident-muted">Credenciais, convites e regras de entrada aparecerão aqui conforme forem habilitados.</p></section></>}{tab==='mural'&&<section className="resident-card resident-feed"><p className="eyebrow">Mural do espaço</p><h2>Comunicados</h2>{notices.length?notices.map(item=><article key={item.id}><strong>{item.name||'Comunicado'}</strong><p>{item.message||'Sem detalhes adicionais.'}</p><small>{item.created_at?new Date(item.created_at).toLocaleDateString('pt-BR'):''}</small></article>):<p className="resident-muted">O mural ainda não possui comunicados.</p>}</section>}{tab==='profile'&&<section className="resident-card"><p className="eyebrow">Minha conta</p><h2>{session.user.name}</h2><dl className="resident-profile"><div><dt>E-mail</dt><dd>{session.user.email}</dd></div><div><dt>Espaço</dt><dd>{session.user.contextName}</dd></div><div><dt>Perfil</dt><dd>Usuário</dd></div></dl><button className="secondary" onClick={onLogout}>Sair da conta</button></section>}<nav className="resident-nav" aria-label="Navegação do usuário"><button className={tab==='home'?'active':''} onClick={()=>setTab('home')}><span>⌂</span>Início</button><button className={tab==='mural'?'active':''} onClick={()=>setTab('mural')}><span>◫</span>Mural</button><button className={tab==='profile'?'active':''} onClick={()=>setTab('profile')}><span>◎</span>Perfil</button></nav></main>;
+}
 
 function Page({ route, session, notify, selectedCondoId, selectCondo, navigate }: { route: AppRoute; session: Session; notify: (message: string) => void; selectedCondoId:string; selectCondo:(id:string)=>void; navigate:(id:RouteId)=>void }) {
   switch (route.id) {
