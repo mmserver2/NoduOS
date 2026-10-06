@@ -8,7 +8,7 @@ export const appRoutes: readonly AppRoute[] = [
   { id: "overview", label: "Visão geral", icon: "◉", description: "Resumo operacional do ambiente", capability: "overview.read", moduleId: "core", core: true },
   { id: "spaces", label: "Estrutura", icon: "⌂", description: "Blocos, unidades e áreas comuns", capability: "spaces.read", moduleId: "core", core: true },
   { id: "people", label: "Pessoas", icon: "◎", description: "Identidades e vínculos autorizados", capability: "people.read", moduleId: "core", core: true },
-  { id: "condominiums", label: "Condomínios", icon: "▦", description: "Clientes, implantação e inventário por condomínio", capability: "condo.management.read", moduleId: "condo.management" },
+  { id: "condominiums", label: "Clientes e implantação", icon: "▦", description: "Ambientes, rede e inventário de cada cliente", capability: "condo.management.read", moduleId: "condo.management" },
   { id: "network", label: "Rede e MikroTik", icon: "⌁", description: "Wizard WireGuard e integração da rede remota", capability: "condo.network.read", moduleId: "condo.network" },
   moduleRoute("condo.residents", "residents", "Moradores", "♙", "Moradores, dependentes e vínculos com unidades", [field("name","Nome"),field("unit","Unidade"),field("contact","Contato",true)], ["name","unit","contact","status"]),
   moduleRoute("condo.visitors", "visitors", "Visitantes", "↪", "Visitantes, autorizações e entradas", [field("name","Visitante"),field("document","Documento",true),field("destination","Destino")], ["name","document","destination","status"]),
@@ -25,6 +25,6 @@ export const appRoutes: readonly AppRoute[] = [
   moduleRoute("condo.devices", "devices", "Dispositivos", "◇", "Equipamentos e integrações", [field("name","Dispositivo"),field("kind","Tipo"),field("location","Local",true)], ["name","kind","location","status"]),
   moduleRoute("condo.notifications", "notifications", "Notificações", "✦", "Fila e histórico de notificações", [field("name","Notificação"),field("channel","Canal"),field("audience","Público")], ["name","channel","audience","status"]),
   moduleRoute("condo.support", "support", "Suporte", "?", "Solicitações e atendimento", [field("name","Solicitação"),field("category","Categoria"),field("priority","Prioridade")], ["name","category","priority","status"]),
-  moduleRoute("condo.partners", "partners", "Parceiros", "◇", "Prestadores e acessos delegados", [field("name","Parceiro"),field("service","Serviço"),field("contact","Contato",true)], ["name","service","contact","status"]),
-  { id: "settings", label: "Configurações", icon: "⚙", description: "Identidade e preferências", capability: "settings.read", moduleId: "core", core: true },
+  moduleRoute("condo.partners", "partners", "Prestadores", "◇", "Cadastro de prestadores de serviço; não cria parceiros comerciais ou acessos", [field("name","Prestador"),field("service","Serviço"),field("contact","Contato",true)], ["name","service","contact","status"]),
+  { id: "settings", label: "Identidade visual", icon: "⚙", description: "Sua marca, suas cores e uma experiência consistente", capability: "settings.read", moduleId: "core", core: true },
 ] as const;

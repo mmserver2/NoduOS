@@ -444,6 +444,11 @@ async function networkWizard(req,res,url,session,correlationId) {
 async function handlePrivate(req, res, url, correlationId) {
   const session = await authenticate(req);
   const key = routeKey(req.method, url.pathname);
+  if (key === "GET /v1/ui/modules") {
+    const result=await withTenant(session,client=>client.query("SELECT module_id FROM core.module_entitlements WHERE tenant_id=$1 AND context_id=$2 AND enabled=true",[session.tenantId,session.contextId]));
+    send(res,200,{items:result.rows.map(row=>row.module_id).filter(id=>commercialModules.includes(id))},correlationId);
+    return;
+  }
   if (key === "GET /v1/auth/me") {
     send(res, 200, { user: session.user }, correlationId);
     return;

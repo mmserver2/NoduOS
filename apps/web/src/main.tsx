@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { appRoutes, type AppRoute, type RouteId } from "./routes.js";
 import { createSingleFlight } from "./session-refresh.js";
 import "./styles.css";
+import "./design.css";
+import {BrandingProvider, BrandingSettings} from "./Branding.js";
+import {Navigation,QuickActions} from "./Navigation.js";
 
 interface User {
   id: string; email: string; name: string; tenantId: string; tenantName: string;
@@ -30,6 +33,8 @@ function App() {
   const [booting, setBooting] = useState(true);
   const [routeId, setRouteId] = useState<RouteId>("overview");
   const [notice, setNotice] = useState<string | null>(null);
+  const [modules,setModules]=useState<{scope:string;items:string[]}|null>(null);
+  const [menuError,setMenuError]=useState(false);
   const [selectedCondoId,setSelectedCondoId]=useState(()=>localStorage.getItem("noduos.condominium")||"");
 
   const sessionRevision = useRef(0);
@@ -53,11 +58,13 @@ function App() {
     const timer = setTimeout(() => { if (!loggingOut.current) void refresh.run(); }, Math.max(5000, (session.expiresIn - 60) * 1000));
     return () => clearTimeout(timer);
   }, [session, refresh]);
-  const allowedRoutes = useMemo(() => appRoutes.filter((route) => session?.user.capabilities.includes(route.capability)), [session]);
+  useEffect(()=>{if(!session){setModules(null);setMenuError(false);return;}const controller=new AbortController();const scope=`${session.user.tenantId}:${session.user.contextId}`;void fetch('/api/v1/ui/modules',{headers:{authorization:`Bearer ${session.accessToken}`},signal:controller.signal}).then(async response=>{if(!response.ok)throw new Error('modules');const data=await response.json();if(!Array.isArray(data.items))throw new Error('modules');setModules({scope,items:data.items});setMenuError(false);}).catch(()=>{if(!controller.signal.aborted){setModules(null);setMenuError(true);}});return()=>controller.abort();},[session]);
+  const allowedRoutes = useMemo(() => appRoutes.filter((route) => session?.user.capabilities.includes(route.capability)&&(route.core||(modules?.scope===`${session?.user.tenantId}:${session?.user.contextId}`&&modules.items.includes(route.moduleId)))), [session,modules]);
   const route: AppRoute =
     allowedRoutes.find((item) => item.id === routeId) ??
     allowedRoutes[0] ??
     appRoutes[0]!;
+  useEffect(()=>{window.scrollTo(0,0);},[route.id]);
 
   if (booting) return <main className="center-screen"><div className="spinner"/><p>Conectando ao NodeOS…</p></main>;
   if (!session) return <Login onAuthenticated={(next) => { sessionRevision.current++; loggingOut.current = false; setSession(next); setRouteId("overview"); }} />;
@@ -73,18 +80,18 @@ function App() {
     finally { setSession(null); setBooting(false); }
   }
 
-  return <div className="app-shell">
-    <aside>
-      <Brand />
-      <nav aria-label="Navegação principal">{allowedRoutes.map((item) => <button key={item.id} className={item.id === route.id ? "active" : ""} onClick={() => setRouteId(item.id)}><span>{item.icon}</span>{item.label}</button>)}</nav>
-      <div className="tenant"><span>Contexto ativo</span><strong>{session.user.contextName}</strong><small>{session.user.role}</small></div>
-    </aside>
-    <main className="workspace">
-      <header><div><p className="eyebrow">Operação conectada</p><h1>{route.label}</h1><p>{route.description}</p></div><div className="user-menu"><span>{session.user.name}</span><button onClick={() => void logout()}>Sair</button></div></header>
+  return <BrandingProvider key={`${session.user.tenantId}:${session.user.contextId}`} token={session.accessToken} contextName={session.user.contextName}><div className="app-shell">
+    <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
+    <Navigation routes={allowedRoutes} active={route.id} onNavigate={setRouteId} contextName={session.user.contextName} role={session.user.role}/>
+    <main className="workspace" id="main-content" tabIndex={-1}>
+      <div className="workspace-topbar"><span>Seu ambiente / <strong>{route.label}</strong></span><div className="user-menu"><span className="user-avatar" aria-hidden="true">{session.user.name.slice(0,2).toUpperCase()}</span><span>{session.user.name}</span><button onClick={() => void logout()}>Sair</button></div></div>
+      <header><div><p className="eyebrow">{route.core?'Plataforma':'Módulo do ambiente'}</p><h1>{route.label}</h1><p>{route.description}</p></div><span className="neutral-badge">{session.user.contextName}</span></header>
       {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice(null)}>×</button></div>}
+      {menuError&&<div className="error" role="alert">Não foi possível verificar os módulos contratados. Recarregue a página para tentar novamente.</div>}
       <Page key={`${session.user.tenantId}:${session.user.contextId}:${route.id}`} route={route} session={session} notify={setNotice} selectedCondoId={selectedCondoId} selectCondo={(id)=>{setSelectedCondoId(id);localStorage.setItem("noduos.condominium",id);}} navigate={setRouteId}/>
+      {route.id==='overview'&&<QuickActions routes={allowedRoutes} onNavigate={setRouteId}/>}
     </main>
-  </div>;
+  </div></BrandingProvider>;
 }
 
 function Login({ onAuthenticated }: { onAuthenticated: (session: Session) => void }) {
@@ -109,7 +116,7 @@ function Page({ route, session, notify, selectedCondoId, selectCondo, navigate }
     case "condominiums": return <CondominiumsPage session={session} notify={notify} selectedCondoId={selectedCondoId} selectCondo={selectCondo} openNetwork={()=>navigate("network")}/>;
     case "network": return <NetworkWizard session={session} notify={notify} selectedCondoId={selectedCondoId} selectCondo={selectCondo}/>;
     case "devices": return <EntityPage title={route.label} endpoint={`modules/${route.moduleId}/${route.resource}`} session={session} fields={route.fields || []} columns={route.columns || ["name","status"]} canWrite={session.user.capabilities.includes(`${route.moduleId}.write`)} notify={notify}/>;
-    case "settings": return <Settings session={session} notify={notify}/>;
+    case "settings": return <BrandingSettings token={session.accessToken} canWrite={session.user.capabilities.includes("settings.write")} notify={notify}/>;
     default: return <EntityPage title={route.label} endpoint={`modules/${route.moduleId}/${route.resource}`} session={session} fields={route.fields || []} columns={route.columns || ["name","status"]} canWrite={session.user.capabilities.includes(`${route.moduleId}.write`)} notify={notify}/>;
   }
 }

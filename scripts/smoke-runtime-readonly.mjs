@@ -27,6 +27,14 @@ try {
   const stale = await call("/v1/auth/me",{headers:{authorization:`Bearer ${previousAccess}`}});
   assert.equal(stale.status,401,"Token anterior permaneceu ativo após rotação");
   const headers = {authorization:`Bearer ${access}`};
+  const menuAnonymous=await call('/v1/ui/modules');
+  assert.equal(menuAnonymous.status,401,'Menu não deve divulgar módulos sem autenticação');
+  const menu=await call('/v1/ui/modules',{headers});
+  assert.equal(menu.status,200,'Módulos do contexto indisponíveis');
+  assert.ok(Array.isArray((await menu.json()).items),'Contrato de módulos inválido');
+  const branding=await call('/v1/settings',{headers});
+  assert.equal(branding.status,200,'Identidade indisponível');
+  assert.match((await branding.json()).primary_color,/^#[0-9a-f]{6}$/i);
   const condominiums=await call("/v1/condominiums",{headers});
   assert.equal(condominiums.status,200,"Consulta de condomínios indisponível");
   const condominium=(await condominiums.json()).items[0];
