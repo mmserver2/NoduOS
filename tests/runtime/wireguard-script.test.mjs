@@ -12,12 +12,14 @@ const profile={serverAddress:"10.66.0.1/24",serverPublicKey:"synthetic",endpoint
 test("host-address client receives explicit server route through its interface",()=>{
  const script=generate(tunnel,profile);
  assert.ok(script.includes('/ip/route add dst-address=10.66.0.1/32 gateway="wg-noduos"'));
- assert.ok(script.includes('[:len [/ip/route find where dst-address="10.66.0.1/32"]] = 0'));
+ assert.ok(script.includes(':local nodeosRoute [/ip/route find where comment="NodeOS - servidor via WireGuard"]'));
+ assert.ok(script.includes('dst-address="10.66.0.1/32" and gateway="wg-noduos" and disabled=no'));
+ assert.ok(script.includes(':error "NodeOS: rota privada do servidor não foi criada"'));
  assert.ok(script.indexOf('/ip/route add')<script.indexOf('/ping 10.66.0.1'));
  assert.ok(!script.includes('dst-address=0.0.0.0/0'));
 });
-test("route uses configured server and interface, without default-route or route deletion",()=>{
+test("route uses configured server and interface, reconciles only its own managed route",()=>{
  const script=generate({...tunnel,interface_name:"wg-client"},{...profile,serverAddress:"10.90.0.1/24"});
  assert.ok(script.includes('dst-address=10.90.0.1/32 gateway="wg-client"'));
- assert.ok(!script.includes('/ip/route remove'));assert.ok(!script.includes('/ip/route set'));
+ assert.ok(!script.includes('/ip/route remove'));assert.ok(script.includes('/ip/route set $nodeosRoute'));
 });
