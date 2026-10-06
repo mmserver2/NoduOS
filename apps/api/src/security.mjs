@@ -13,7 +13,8 @@ export function tokenHash(value) {
 }
 
 export async function derivePassword(password, saltHex, params = PASSWORD_PARAMS) {
-  if (typeof password !== "string" || password.length < 12 || password.length > 256) {
+  const minimumLength = params.minimumLength === 8 ? 8 : 12;
+  if (typeof password !== "string" || password.length < minimumLength || password.length > 256) {
     throw new Error("invalid password length");
   }
   const salt = Buffer.from(saltHex, "hex");

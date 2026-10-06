@@ -12,6 +12,17 @@ test("password hashing is salted and verifiable", async () => {
   assert.equal((await derivePassword("correct-horse-battery-staple", first.salt)).length, 128);
 });
 
+test("explicit account exception accepts eight characters without weakening default creation", async () => {
+  const params = { N: 16384, r: 8, p: 1, keylen: 64, minimumLength: 8 };
+  const salt = "12".repeat(16);
+  const hash = await derivePassword("testpass", salt, params);
+  assert.equal(await verifyPassword("testpass", salt, hash, params), true);
+  assert.equal(await verifyPassword("wrongpas", salt, hash, params), false);
+  await assert.rejects(hashPassword("testpass"));
+  await assert.rejects(derivePassword("short", salt, params));
+  assert.equal(await verifyPassword("testpass", salt, hash, { ...params, minimumLength: 7 }), false);
+});
+
 test("opaque tokens are random and only hashes are persisted", () => {
   const first = token(32);
   const second = token(32);
