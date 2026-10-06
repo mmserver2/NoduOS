@@ -501,6 +501,21 @@ async function handlePrivate(req, res, url, correlationId) {
     send(res, 200, result.rows[0], correlationId);
     return;
   }
+  if (key === "POST /v1/people/accounts") {
+    requireCapability(session, "people.write");
+    const body=await readJson(req);
+    const name=text(body.name,'Nome',120);
+    const email=text(body.email,'E-mail',254).toLowerCase();
+    const temporaryPassword=text(body.temporaryPassword,'Senha temporária',128);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'VALIDATION_ERROR','E-mail inválido');
+    if(temporaryPassword.length<12)fail(400,'VALIDATION_ERROR','A senha temporária deve ter ao menos 12 caracteres');
+    const credential=await hashPassword(temporaryPassword);
+    const outcome=await withTenant(session,client=>idempotent(client,req,session,'person.account.provision',{name,email},async()=>{
+      try{const result=await client.query('SELECT core.provision_person_account($1,$2,$3,$4,$5,$6,$7) AS data',[randomUUID(),name,email,credential.salt,credential.hash,JSON.stringify(credential.params),correlationId]);return {status:201,body:result.rows[0].data};}
+      catch(error){if(error?.code==='23505')fail(409,'PERSON_ACCOUNT_EXISTS','Este e-mail já possui uma conta.');throw error;}
+    }));
+    send(res,outcome.status,outcome.body,correlationId,outcome.replayed?{'idempotency-replayed':'true'}:{});return;
+  }
   if (collections[url.pathname]) {
     await collection(req, res, session, correlationId, collections[url.pathname]);
     return;
