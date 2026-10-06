@@ -27,6 +27,20 @@ try {
   const stale = await call("/v1/auth/me",{headers:{authorization:`Bearer ${previousAccess}`}});
   assert.equal(stale.status,401,"Token anterior permaneceu ativo após rotação");
   const headers = {authorization:`Bearer ${access}`};
+  const condominiums=await call("/v1/condominiums",{headers});
+  assert.equal(condominiums.status,200,"Consulta de condomínios indisponível");
+  const condominium=(await condominiums.json()).items[0];
+  const profile=await call("/v1/network/profile",{headers});
+  assert.equal(profile.status,200,"Perfil de rede indisponível");
+  const tunnels=await call("/v1/network/tunnels",{headers});
+  assert.equal(tunnels.status,200,"Consulta de túneis indisponível");
+  if(condominium){
+    const invalid=await call("/v1/network/tunnels",{method:"POST",headers:{...headers,"content-type":"application/json"},body:JSON.stringify({condominiumId:condominium.id,name:"Synthetic invalid request",remoteSubnet:"127.0.0.0/24",routerIp:"127.0.0.1"})});
+    assert.equal(invalid.status,400);assert.equal((await invalid.json()).error?.code,"NETWORK_SCOPE_INVALID");
+    const missingKey=await call(`/v1/condominiums/${condominium.id}/devices`,{method:"POST",headers:{...headers,"content-type":"application/json"},body:"{}"});
+    assert.equal(missingKey.status,400);assert.equal((await missingKey.json()).error?.code,"IDEMPOTENCY_KEY_REQUIRED");
+    console.log("PASS: consultas do wizard, rede proibida e importação sem chave; sem varredura/ativação");
+  }else console.log("SKIP: negativas de wizard dependentes de condomínio existente");
   const foreign = await call("/v1/modules/condo.cameras/charges",{headers});
   assert.equal(foreign.status,404,"Recurso de outro módulo não foi bloqueado");
   const cameras = await call("/v1/modules/condo.cameras/cameras",{headers});

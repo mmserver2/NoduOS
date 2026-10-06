@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const required = [
+  "apps/api/src/wizard-security.mjs", "modules/condo-network/runtime.mjs", "modules/condo-devices/runtime.mjs",
   "apps/api/src/module-registry.mjs", "modules/core-platform/runtime.mjs", "apps/web/src/session-refresh.ts",
   "apps/api/src/idempotency.mjs", "infra/migrations/005_idempotency_fingerprint.sql",
   "apps/api/package.json","apps/api/src/config.mjs","apps/api/src/db.mjs","apps/api/src/security.mjs","apps/api/src/server.mjs",
