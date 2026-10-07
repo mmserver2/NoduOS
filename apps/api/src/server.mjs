@@ -1,7 +1,7 @@
 import http from "node:http";
 import {hierarchyHandler,contextInfo,mapHierarchyError} from './hierarchy.mjs';
 import net from "node:net";
-import { networkInterfaces } from "node:os";
+import { networkInterfaces, uptime, totalmem, freemem, loadavg, cpus } from "node:os";
 import { validateRemoteNetwork, validateDeviceAddress, readBoundedText } from "../../../modules/condo-network/runtime.mjs";
 import { requireEnabledModules, deviceCredentialInput } from "./wizard-security.mjs";
 import { importDevice } from "../../../modules/condo-devices/runtime.mjs";
@@ -494,6 +494,12 @@ async function handlePrivate(req, res, url, correlationId) {
     });
     send(res, 204, {}, correlationId, { "set-cookie": refreshCookie("", 0) });
     return;
+  }
+  if (key === "GET /v1/master/health") {
+    if (session.user.contextKind !== "master" || !["owner","admin"].includes(session.role)) fail(403,"CONTEXT_DENIED","Disponível apenas para o Master.");
+    const platform=(await withTenant(session,client=>client.query("SELECT (SELECT count(*)::int FROM core.contexts WHERE tenant_id=$1 AND kind='partner' AND status='active') partners,(SELECT count(*)::int FROM core.contexts WHERE tenant_id=$1 AND kind='organization' AND status='active') spaces,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1) devices,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1 AND status='online') devices_online,(SELECT count(*)::int FROM ops.network_tunnels WHERE tenant_id=$1) tunnels",[session.tenantId]))).rows[0];
+    const memoryTotal=totalmem(),memoryUsed=memoryTotal-freemem();
+    send(res,200,{platform,server:{uptimeSeconds:Math.floor(uptime()),cpuCores:cpus().length,load:loadavg().map(value=>Number(value.toFixed(2))),memoryPercent:Math.round(memoryUsed/memoryTotal*100),interfaces:Object.keys(networkInterfaces()).filter(name=>name!=='lo').length,api:'operational',database:'operational'}},correlationId);return;
   }
   if (key === "GET /v1/overview") {
     requireCapability(session, "overview.read");
