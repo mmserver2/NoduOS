@@ -20,3 +20,11 @@ body{background:radial-gradient(900px 520px at 94% 8%,var(--brand-tertiary-soft)
 
 /* Expande a carteira quando não há formulário paralelo. */
 .condo-page>.content-grid:has(>section:only-child){grid-template-columns:minmax(0,1fr)}.condo-page>.content-grid:has(>section:only-child) .condo-list{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.condo-page>.content-grid:has(>section:only-child) .condo-list>button{min-height:84px}
+
+/* Grades fluidas: cada grupo ocupa a largura disponível sem espaços ociosos. */
+.metric-grid,.shortcut-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.content-grid:has(> :only-child){grid-template-columns:minmax(0,1fr)}
+.content-grid:has(> :only-child)>*{min-width:0}
+.content-grid:has(> .panel:only-child) .condo-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));align-items:stretch}
+.content-grid:has(> .panel:only-child) .condo-list>button{min-height:84px}
+@media(max-width:620px){.metric-grid,.shortcut-grid,.content-grid:has(> .panel:only-child) .condo-list{grid-template-columns:1fr}}
