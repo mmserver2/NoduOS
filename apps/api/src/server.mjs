@@ -497,7 +497,7 @@ async function handlePrivate(req, res, url, correlationId) {
   }
   if (key === "GET /v1/master/health") {
     if (session.user.contextKind !== "master" || !["owner","admin"].includes(session.role)) fail(403,"CONTEXT_DENIED","Disponível apenas para o Master.");
-    const platform=(await withTenant(session,client=>client.query("SELECT (SELECT count(*)::int FROM core.contexts WHERE tenant_id=$1 AND kind='partner' AND status='active') partners,(SELECT count(*)::int FROM core.contexts WHERE tenant_id=$1 AND kind='organization' AND status='active') spaces,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1) devices,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1 AND status='online') devices_online,(SELECT count(*)::int FROM ops.network_tunnels WHERE tenant_id=$1) tunnels",[session.tenantId]))).rows[0];
+    const platform=(await withTenant(session,client=>client.query('SELECT core.master_health() AS health'))).rows[0].health;
     const memoryTotal=totalmem(),memoryUsed=memoryTotal-freemem();
     send(res,200,{platform,server:{uptimeSeconds:Math.floor(uptime()),cpuCores:cpus().length,load:loadavg().map(value=>Number(value.toFixed(2))),memoryPercent:Math.round(memoryUsed/memoryTotal*100),interfaces:Object.keys(networkInterfaces()).filter(name=>name!=='lo').length,api:'operational',database:'operational'}},correlationId);return;
   }
