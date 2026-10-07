@@ -1,0 +1,6 @@
+api:
+  listen: 127.0.0.1:1984
+webrtc:
+  listen: :8555
+  candidates:
+    - 10.0.0.119:8555
