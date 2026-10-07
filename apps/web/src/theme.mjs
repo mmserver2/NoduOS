@@ -9,7 +9,9 @@ export function themeTokens(input,secondaryInput){
  const secondary=isColor(secondaryInput)?secondaryInput:'#2563EB';
  const foreground=contrast(primary,'#ffffff')>=contrast(primary,'#000000')?'#ffffff':'#000000';
  let ink=primary;for(let i=0;contrast(ink,'#ffffff')<4.5&&i<20;i++)ink=mix(ink,'#000000',0.12);
- return {'--green':primary,'--brand':primary,'--brand-secondary':secondary,'--brand-on':foreground,'--brand-ink':ink,'--brand-soft':mix(primary,'#ffffff',0.92),'--sidebar':mix(primary,'#101923',0.90),'--sidebar-hover':mix(primary,'#101923',0.78),'--brand-border':mix(primary,'#ffffff',0.64)};
+ const secondaryForeground=contrast(secondary,'#ffffff')>=contrast(secondary,'#000000')?'#ffffff':'#000000';
+ let secondaryInk=secondary;for(let i=0;contrast(secondaryInk,'#ffffff')<4.5&&i<20;i++)secondaryInk=mix(secondaryInk,'#000000',0.12);
+ return {'--green':primary,'--brand':primary,'--brand-secondary':secondary,'--brand-on':foreground,'--brand-ink':ink,'--brand-soft':mix(primary,'#ffffff',0.92),'--brand-secondary-on':secondaryForeground,'--brand-secondary-ink':secondaryInk,'--brand-secondary-soft':mix(secondary,'#ffffff',0.91),'--brand-gradient':'linear-gradient(135deg, '+primary+', '+secondary+')','--sidebar':mix(primary,'#101923',0.90),'--sidebar-hover':mix(primary,'#101923',0.78),'--brand-border':mix(primary,'#ffffff',0.64)};
 }
 
 // Pure contract for future server-verified lineage. This does not authorize access.
