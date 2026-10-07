@@ -28,3 +28,6 @@ body{background:radial-gradient(900px 520px at 94% 8%,var(--brand-tertiary-soft)
 .content-grid:has(> .panel:only-child) .condo-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));align-items:stretch}
 .content-grid:has(> .panel:only-child) .condo-list>button{min-height:84px}
 @media(max-width:620px){.metric-grid,.shortcut-grid,.content-grid:has(> .panel:only-child) .condo-list{grid-template-columns:1fr}}
+/* Avisos de operação sempre sobrepostos ao conteúdo, no rodapé. */
+.toast-notice{top:auto!important;bottom:22px;z-index:1000}
+.discovery-page{display:grid;gap:20px;align-items:start}.discovery-summary{display:flex;align-items:center;justify-content:space-between;gap:18px}.discovery-summary p{margin:6px 0 0}.device-card{display:grid;gap:8px;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;min-height:126px}.device-card strong{font-size:14px}.device-card small{color:var(--muted)}.device-card .setup-pill{justify-self:start}.device-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:16px}@media(max-width:620px){.discovery-summary{display:grid}.toast-notice{bottom:14px}}

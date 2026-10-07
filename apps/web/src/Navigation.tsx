@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {AppRoute} from './routes.js';
 import {BrandMark} from './Branding.js';
-const groups=[{name:'Principal',ids:['overview','hierarchy','condominiums']},{name:'Operação',ids:['access-control','cameras','devices','network']},{name:'Pessoas e espaços',ids:['people','spaces','residents','visitors']},{name:'Dia a dia',ids:['reservations','deliveries','occurrences','maintenance']},{name:'Comunicação e gestão',ids:['notices','notifications','documents','assemblies','financial']},{name:'Administração',ids:['partners','support','settings']}];
+const groups=[{name:'Principal',ids:['overview','hierarchy','condominiums']},{name:'Operação',ids:['access-control','cameras','alarms','devices','network']},{name:'Pessoas e espaços',ids:['people','spaces','residents','visitors']},{name:'Dia a dia',ids:['reservations','deliveries','occurrences','maintenance']},{name:'Comunicação e gestão',ids:['notices','notifications','documents','assemblies','financial']},{name:'Administração',ids:['partners','support','settings']}];
 export function Navigation({routes,active,onNavigate,contextName,role}:{routes:readonly AppRoute[];active:string;onNavigate:(id:string)=>void;contextName:string;role:string}){
  const [search,setSearch]=useState('');const [open,setOpen]=useState(false);const trigger=useRef<HTMLButtonElement>(null);
  function close(){setOpen(false);trigger.current?.focus();}
