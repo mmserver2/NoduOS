@@ -1,0 +1,17 @@
+[Unit]
+Description=Restore registered NodeOS WireGuard peers and routes
+Wants=postgresql.service
+Requires=wg-quick@wg0.service
+After=postgresql.service wg-quick@wg0.service
+Before=noduos-api.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /usr/local/lib/noduos/restore-wireguard.mjs
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=15
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+import {useEffect,useId,useRef,type ReactNode} from 'react';
+import {AppIcon} from './AppIcon.js';
+
+export function Dialog({title,description,onClose,children}:{title:string;description?:string;onClose:()=>void;children:ReactNode}){
+ const ref=useRef<HTMLDialogElement>(null),id=useId();
+ const close=useRef(onClose);close.current=onClose;
+ useEffect(()=>{const dialog=ref.current;if(!dialog)return;dialog.showModal();const cancel=(event:Event)=>{event.preventDefault();close.current();};dialog.addEventListener('cancel',cancel);return()=>{dialog.removeEventListener('cancel',cancel);dialog.close();};},[]);
+ return <dialog ref={ref} className="ui-dialog" aria-labelledby={id} onClick={e=>{if(e.target===ref.current){const box=ref.current.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)onClose();}}}><header className="ui-dialog-header"><div><p className="eyebrow">NodeOS</p><h2 id={id}>{title}</h2>{description&&<p>{description}</p>}</div><button type="button" className="icon-button" aria-label="Fechar janela" onClick={onClose}><AppIcon name="close"/></button></header><div className="ui-dialog-body">{children}</div></dialog>;
+}
+const statusNames:Record<string,string>={online:'Online',offline:'Sem conexão',active:'Ativo',inactive:'Inativo',pending:'Pendente',confirmed:'Confirmado',cancelled:'Cancelado',expired:'Expirado',synced:'Sincronizado',failed:'Falha',removed:'Removido',registered:'Cadastro recebido',invited:'Convite criado',prepared:'Preparado',ready:'Pronto'};
+export function StatusBadge({status,label}:{status:string;label?:string|undefined}){return <span className={`ui-status status-${status}`}><i/>{label||statusNames[status]||status||'Não informado'}</span>;}
+export function SearchField({value,onChange,placeholder='Buscar…',label='Buscar registros'}:{value:string;onChange:(value:string)=>void;placeholder?:string;label?:string}){return <label className="ui-search"><AppIcon name="search" size={18}/><input type="search" aria-label={label} value={value} placeholder={placeholder} onChange={e=>onChange(e.target.value)}/></label>;}
+export function EmptyState({icon='spaces',title,detail,action}:{icon?:string;title:string;detail:string;action?:ReactNode}){return <div className="ui-empty"><span className="ui-empty-art" aria-hidden="true"><i/><AppIcon name={icon} size={28}/><i/></span><h3>{title}</h3><p>{detail}</p>{action}</div>;}
+export function StatStrip({items}:{items:{label:string;value:number|string;icon:string;tone?:string}[]}){return <div className="ui-stat-strip">{items.map(item=><div key={item.label} className={item.tone||''}><span className="stat-icon" aria-hidden="true"><AppIcon name={item.icon} size={19}/></span><div><strong>{item.value}</strong><span>{item.label}</span></div></div>)}</div>;}

@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dateValid,intersects,requestInterval,validateRoom} from './cowork-rooms.mjs';
+test('real calendar dates only',()=>{assert(dateValid('2026-10-09'));assert(!dateValid('2026-02-30'));assert(!dateValid('x'));});
+test('adjacent bookings do not overlap',()=>{assert(!intersects(480,540,540,600));assert(intersects(480,541,540,600));});
+test('hour boundaries and midnight',()=>{assert.deepEqual(requestInterval({mode:'hour',time:'10:30',hours:2}),[630,750]);assert.throws(()=>requestInterval({mode:'hour',time:'23:00',hours:2}));});
+test('undefined turn conservatively checks whole day',()=>assert.deepEqual(requestInterval({mode:'half',time:'10:00'}),[0,1440]));
+const id='01996140-115f-4221-8c78-b962da8b1102';
+test('cross-type or maintenance room rejected',async()=>{const c={query:async()=>({rows:[{id,type_id:'wrong',status:'active'}]})};await assert.rejects(()=>validateRoom(c,{contextId:id},{typeId:id},id));});
+test('block rejects request',async()=>{let n=0;const c={query:async()=>++n===1?{rows:[{id,name:'Classic 01',type_id:id,status:'active'}]}:{rowCount:1}};await assert.rejects(()=>validateRoom(c,{contextId:id},{typeId:id,mode:'hour',time:'10:00',hours:1,date:'2026-10-09'},id),/bloqueio/);});

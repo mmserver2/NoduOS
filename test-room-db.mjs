@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {pool,query,closePool} from './apps/api/src/db.mjs';
+import {validateRoom,listPublicRooms} from './modules/condo-reservations/cowork-rooms.mjs';
+const site=(await query("SELECT cowork.public_site('beedo') AS site")).rows[0].site;
+const client=await pool.connect();
+try{await client.query('BEGIN');await client.query("SELECT set_config('app.tenant_id',$1,true),set_config('app.context_id',$2,true),set_config('app.user_id','',true)",[site.tenantId,site.contextId]);
+const counts=(await client.query('SELECT type_id,count(*)::integer AS count FROM cowork.rooms GROUP BY type_id')).rows;
+for(const [name,n]of [['Classic',9],['Lounge',2],['Hub',4]])assert.equal(counts.find(r=>r.type_id===site.config.types.find(t=>t.name===name).id).count,n);
+const room=(await client.query('SELECT * FROM cowork.rooms ORDER BY name LIMIT 1')).rows[0];
+const q={typeId:room.type_id,mode:'hour',time:'10:00',hours:2,date:'2026-10-10'};
+assert.equal((await validateRoom(client,site,q,room.id)).roomName,room.name);
+const id=randomUUID();await client.query('INSERT INTO cowork.room_blocks(id,tenant_id,context_id,room_id,day,start_minute,end_minute,reason) VALUES($1,$2,$3,$4,$5,600,660,$6)',[id,site.tenantId,site.contextId,room.id,q.date,'PRIVATE QA REASON']);
+await assert.rejects(()=>validateRoom(client,site,q,room.id),/bloqueio/);
+assert.equal((await validateRoom(client,site,{...q,time:'11:00',hours:1},room.id)).roomId,room.id);
+const publicList=await listPublicRooms(client,site,q.typeId,q.date);assert(!JSON.stringify(publicList).includes('PRIVATE QA REASON'));
+await client.query('UPDATE cowork.room_blocks SET cancelled_at=now() WHERE id=$1',[id]);assert.equal((await validateRoom(client,site,q,room.id)).roomId,room.id);
+await client.query("UPDATE cowork.rooms SET status='maintenance' WHERE id=$1",[room.id]);await assert.rejects(()=>validateRoom(client,site,q,room.id),/indisponível/);
+await client.query("SELECT set_config('app.context_id',$1,true)",[randomUUID()]);assert.equal((await client.query('SELECT id FROM cowork.rooms')).rowCount,0);assert.equal((await client.query('SELECT id FROM cowork.room_blocks')).rowCount,0);
+console.log('PASS: 9/2/4 inventory, per-room block rejects overlap, boundary accepted, private reason omitted, unblocking, maintenance denied, cross-context RLS. All test changes rolled back.');
+}finally{await client.query('ROLLBACK');client.release();await closePool();}

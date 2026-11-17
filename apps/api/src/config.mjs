@@ -20,5 +20,5 @@ export const config = Object.freeze({
   cookieSecure: process.env.NODUOS_COOKIE_SECURE !== "0",
   accessTtlSeconds: integer("NODUOS_ACCESS_TTL_SECONDS", 900, 300, 3600),
   refreshTtlSeconds: integer("NODUOS_REFRESH_TTL_SECONDS", 604800, 3600, 2592000),
-  bodyLimitBytes: integer("NODUOS_BODY_LIMIT_BYTES", 32768, 1024, 1048576),
+  bodyLimitBytes: integer("NODUOS_BODY_LIMIT_BYTES", 1048576, 1024, 1048576),
 });

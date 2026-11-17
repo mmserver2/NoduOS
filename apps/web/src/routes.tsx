@@ -5,9 +5,14 @@ const field = (key: string, label: string, optional = false): RouteField => ({ k
 const moduleRoute = (moduleId: string, id: string, label: string, icon: string, description: string, fields: RouteField[], columns: string[]): AppRoute => ({ id, label, icon, description, moduleId, resource: id, fields, columns, capability: `${moduleId}.read` });
 
 export const appRoutes: readonly AppRoute[] = [
+  {id:'video-intelligence',label:'Inteligência de vídeo',icon:'camera',description:'Câmeras e reconhecimento de placas',capability:'condo.devices.read',moduleId:'condo.devices'},
+  {id:'voip',label:'VoIP / Interfonia',icon:'voip',description:'Ramais, unidades e atendimento de chamadas',capability:'condo.voip.read',moduleId:'condo.voip'},
+  ...((import.meta.env?.VITE_COMMUNITY_ENABLED === '1') ? [{id:'community',label:'Condomínio',icon:'▣',description:'Espaços, vínculos, reservas e convites',capability:'spaces.read',moduleId:'core',core:true}] : []),
+  {id:'flat',label:'Hotelaria / Flat',icon:'▥',description:'Unidades, administradoras, locatários e operação da portaria',capability:'condo.hospitality.read',moduleId:'condo.hospitality'},
+  {id:'cowork-page',label:'Página do cowork',icon:'▧',description:'Conteúdo, fotos e publicação da landing page',capability:'condo.reservations.write',moduleId:'condo.reservations'},
   {id:'hierarchy',label:'Parceiros e clientes',icon:'▦',description:'Provisionamento e hierarquia de ambientes',capability:'hierarchy.read',moduleId:'core',core:true},
+  {id:'platform-finance',label:'Financeiro',icon:'$',description:'Conta Asaas, cobranças e conciliação deste ambiente',capability:'overview.read',moduleId:'core',core:true},
   { id: "overview", label: "Visão geral", icon: "◉", description: "Resumo operacional do ambiente", capability: "overview.read", moduleId: "core", core: true },
-  { id: "spaces", label: "Estrutura", icon: "⌂", description: "Blocos, unidades e áreas comuns", capability: "spaces.read", moduleId: "core", core: true },
   { id: "people", label: "Pessoas", icon: "◎", description: "Identidades e vínculos autorizados", capability: "people.read", moduleId: "core", core: true },
   { id: "condominiums", label: "Clientes e implantação", icon: "▦", description: "Ambientes, rede e inventário de cada cliente", capability: "condo.management.read", moduleId: "condo.management" },
   { id: "network", label: "Rede e MikroTik", icon: "⌁", description: "Wizard WireGuard e integração da rede remota", capability: "condo.network.read", moduleId: "condo.network" },
@@ -21,7 +26,7 @@ export const appRoutes: readonly AppRoute[] = [
   moduleRoute("condo.communication", "notices", "Comunicados", "◫", "Avisos e comunicação com moradores", [field("name","Título"),field("audience","Público"),field("message","Mensagem")], ["name","audience","status","created_at"]),
   moduleRoute("condo.documents", "documents", "Documentos", "▤", "Documentos, regulamentos e arquivos", [field("name","Documento"),field("category","Categoria"),field("reference","Referência",true)], ["name","category","status"]),
   moduleRoute("condo.assemblies", "assemblies", "Assembleias", "♧", "Assembleias, pautas e deliberações", [field("name","Assembleia"),field("scheduled_at","Data e hora"),field("kind","Tipo")], ["name","scheduled_at","kind","status"]),
-  moduleRoute("condo.finance", "financial", "Financeiro", "$", "Boletos, cobranças e posição financeira", [field("name","Lançamento"),field("amount","Valor"),field("due_date","Vencimento")], ["name","amount","due_date","status"]),
+  moduleRoute("condo.finance", "financial", "Lançamentos", "$", "Registros financeiros anteriores deste ambiente", [field("name","Lançamento"),field("amount","Valor"),field("due_date","Vencimento")], ["name","amount","due_date","status"]),
   moduleRoute("condo.cameras", "cameras", "Câmeras", "◉", "Câmeras, streams e integridade do vídeo", [field("name","Câmera"),field("location","Local"),field("provider","Provedor",true)], ["name","location","provider","status"]),
   moduleRoute("condo.devices", "devices", "Descoberta de dispositivos", "◇", "Varredura da rede interna e classificação dos equipamentos", [], ["name","kind","status"]),
   ({id:"alarms",label:"Alarmes",icon:"!",description:"Centrais e sensores de alarme classificados",capability:"condo.devices.write",moduleId:"condo.devices"}),

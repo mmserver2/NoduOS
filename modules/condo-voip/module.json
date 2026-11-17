@@ -1,0 +1,1 @@
+{"id":"condo.voip","route":"voip","owns":["voip-extensions","voip-routes","voip-devices","voip-calls"],"dependencies":[]}

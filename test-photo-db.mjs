@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {normalizePhoto,photoPath,photoId} from './modules/condo-reservations/cowork-photos.mjs';
+import {pool,query,closePool} from './apps/api/src/db.mjs';
+const input=execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=blue:s=1920x1080','-frames:v','1','-f','image2pipe','-vcodec','mjpeg','pipe:1']);
+const data=await normalizePhoto('data:image/jpeg;base64,'+input.toString('base64'));
+assert(data.length<700000);assert.equal(data[0],255);assert.equal(data[1],216);
+await assert.rejects(()=>normalizePhoto('data:image/jpeg;base64,aGVsbG8='));
+const site=(await query("SELECT cowork.public_site('beedo') AS site")).rows[0].site;
+const c=await pool.connect();
+try{await c.query('BEGIN');await c.query("SELECT set_config('app.tenant_id',$1,true),set_config('app.context_id',$2,true)",[site.tenantId,site.contextId]);
+const id=randomUUID(),url=photoPath(site.contextId,id);assert.equal(photoId(url,site.contextId),id);assert.equal(photoId(url,randomUUID()),null);
+await c.query('INSERT INTO cowork.photos(id,tenant_id,context_id,data) VALUES($1,$2,$3,$4)',[id,site.tenantId,site.contextId,data]);
+const read=async()=>(await c.query('SELECT cowork.public_photo($1,$2) AS data',[site.contextId,id])).rows[0].data;
+assert.equal(await read(),null);
+const config=structuredClone(site.config);config.types[0].active=true;config.types[0].photos=[url];
+await c.query('UPDATE cowork.sites SET config=$1 WHERE context_id=$2',[config,site.contextId]);assert.deepEqual(await read(),data);
+config.types[0].photos=[];await c.query('UPDATE cowork.sites SET config=$1 WHERE context_id=$2',[config,site.contextId]);assert.equal(await read(),null);
+config.gallery=[url];await c.query('UPDATE cowork.sites SET config=$1 WHERE context_id=$2',[config,site.contextId]);assert.deepEqual(await read(),data);
+config.gallery=[];await c.query('UPDATE cowork.sites SET config=$1 WHERE context_id=$2',[config,site.contextId]);assert.equal(await read(),null);
+await c.query("SELECT set_config('app.context_id',$1,true)",[randomUUID()]);assert.equal((await c.query('SELECT id FROM cowork.photos')).rowCount,0);
+console.log('PASS photo conversion, invalid input, scoped path, draft private, published referenced photo, withdrawn photo hidden, cross-context isolation; rollback.');
+}finally{await c.query('ROLLBACK');c.release();await closePool();}

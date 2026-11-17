@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateSite,quoteRequest,validateContact} from './cowork.mjs';
+const id='b85b09c1-df52-4c8b-893e-2438d403a865';
+const site={slug:'test-cowork',version:1,published:true,config:{headline:'Cowork',description:'',contact:'',address:'',periodRules:'',privacyNotice:'Aviso de teste',acceptRequests:true,types:[{id,name:'Classic',description:'',capacity:null,photos:[],active:true,prices:{hour:7000,half:11200,full:17500,month:153400}}]}};
+const body={typeId:id,mode:'hour',date:'2026-10-09',time:'10:00',hours:2,version:1};
+test('valid site keeps all prices in cents',()=>assert.equal(validateSite(site).config.types[0].prices.month,153400));
+test('server computes total, ignoring customer total',()=>assert.equal(quoteRequest({...body,totalCents:1},site,new Date('2026-10-08T12:00Z')).totalCents,14000));
+test('unknown or inactive types denied',()=>{assert.throws(()=>quoteRequest({...body,typeId:'other'},site));assert.throws(()=>quoteRequest(body,{...site,config:{...site.config,types:[]}}));});
+test('stale price version denied',()=>assert.throws(()=>quoteRequest({...body,version:0},site),/tabela mudou/));
+test('invalid calendar date denied',()=>assert.throws(()=>quoteRequest({...body,date:'2026-02-30'},site),/Data inválida/));
+test('past dates and excessive hours denied',()=>{assert.throws(()=>quoteRequest(body,site,new Date('2027-01-01T12:00Z')));assert.throws(()=>quoteRequest({...body,hours:99},site,new Date('2026-10-08T12:00Z')));});
+test('monthly does not multiply arbitrary hours',()=>assert.equal(quoteRequest({...body,mode:'month',hours:10},site,new Date('2026-10-08T12:00Z')).totalCents,153400));
+test('no zero-price or duplicate type injection',()=>{assert.throws(()=>validateSite({...site,config:{...site.config,types:[...site.config.types,...site.config.types]}}));assert.throws(()=>validateSite({...site,config:{...site.config,types:[{...site.config.types[0],prices:{hour:0}}]}}));});
+test('unsafe photo URL rejected',()=>assert.throws(()=>validateSite({...site,config:{...site.config,types:[{...site.config.types[0],photos:['javascript:alert(1)']}]}})));
+test('contact validation and acknowledgement',()=>{const c={name:'Teste NodeOS',email:'TEST@example.invalid',phone:'83999999999',acknowledged:true};assert.equal(validateContact(c).email,'test@example.invalid');assert.throws(()=>validateContact({...c,acknowledged:false}));assert.throws(()=>validateContact({...c,email:'no-at'}));});
+test('general gallery preserves uploaded URLs and defaults empty',()=>{const p='/api/v1/public/cowork-media/'+id+'/'+id;assert.deepEqual(validateSite(site).config.gallery,[]);assert.deepEqual(validateSite({...site,config:{...site.config,gallery:[p]}}).config.gallery,[p]);assert.throws(()=>validateSite({...site,config:{...site.config,gallery:Array(9).fill(p)}}));assert.throws(()=>validateSite({...site,config:{...site.config,gallery:['https://example.com/image.jpg']}}));});

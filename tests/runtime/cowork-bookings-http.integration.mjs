@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import pg from 'pg';
+import {coworkBookingHandler} from '../../modules/condo-reservations/cowork-booking.mjs';
+
+const database=process.env.PGDATABASE;
+if(database!=='noduos_cowork_verify_20261021')throw new Error('A disposable cowork database is required');
+process.env.COWORK_BOOKING_TOKEN_KEY=randomBytes(32).toString('hex');
+process.env.COWORK_PAYMENT_SECRET_KEY=randomBytes(32).toString('base64');
+process.env.NODUOS_PUBLIC_BASE_URL='https://example.invalid';
+const pool=new pg.Pool({host:'/var/run/postgresql',user:'postgres',database});
+const query=(sql,args)=>pool.query(sql,args);
+const withTenant=async(_scope,work)=>{const c=await pool.connect();try{await c.query('BEGIN');const result=await work(c);await c.query('COMMIT');return result;}catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}};
+const send=(res,status,body)=>{res.result={status,body};};
+const fail=(status,code,message)=>{throw Object.assign(new Error(message),{status,code});};
+let checkoutNumber=0;
+const handler=()=>coworkBookingHandler({query,withTenant,readJson:async req=>req.body,send,fail,rateLimit:()=>{},clientIp:()=> '127.0.0.1',requireCapability:()=>{},enabledModules:async()=>{},audit:async()=>{},sameOrigin:()=>{},fetchImpl:async()=>new Response(JSON.stringify({id:`checkout-qa-${++checkoutNumber}`}),{status:200,headers:{'content-type':'application/json'}})});
+const worker=handler();
+async function request(route,path,body={},headers={}){const req={method:route,headers:{'x-noduos-csrf':'1',...headers},body},res={};const url=new URL('https://example.invalid'+path);await worker.public(req,res,url,randomUUID());return res.result;}
+async function privateRequest(route,path,session,body={}){const req={method:route,headers:{},body},res={};await worker.private(req,res,new URL('https://example.invalid'+path),session,randomUUID());return res.result;}
+const schedule={timezone:'America/Sao_Paulo',days:Object.fromEntries(Array.from({length:7},(_,n)=>[n,{open:'08:00',close:'18:00'}])),halfShifts:[{id:'morning',label:'Manhã',start:'08:00',end:'12:00'}],leadMinutes:0,bufferMinutes:15,exceptions:{}};
+const day=(offset)=>{const date=new Date(Date.now()+offset*86400000);return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);};
+let context;
+try{
+ const site=(await query("SELECT cowork.public_site('beedo') AS site")).rows[0].site;
+ assert.ok(site,'Beedo catalog fixture required');
+ context=site.contextId;
+ await query('DELETE FROM cowork.payment_events WHERE context_id=$1',[context]);
+ await query('DELETE FROM cowork.bookings WHERE context_id=$1',[context]);
+ await query('DELETE FROM cowork.commercial_settings WHERE context_id=$1',[context]);
+ await query("UPDATE cowork.rooms SET status='active' WHERE context_id=$1",[context]);
+ const choice=site.config.types.find(t=>t.active&&Number.isInteger(t.prices.hour)&&t.prices.hour>0);
+ assert.ok(choice,'Priced room type required');
+ const room=(await query("SELECT id FROM cowork.rooms WHERE context_id=$1 AND type_id=$2 AND status='active' ORDER BY name LIMIT 1",[context,choice.id])).rows[0];assert.ok(room);
+ await query("UPDATE cowork.rooms SET status='maintenance' WHERE context_id=$1 AND type_id=$2 AND id<>$3",[context,choice.id,room.id]);
+ const session={tenantId:site.tenantId,contextId:context,role:'owner',user:{organizationType:'coworking'}};
+ const configured=await privateRequest('PUT','/v1/cowork/commercial',session,{schedule,cancellation:{cutoffHours:24,refundPercent:100},salesEnabled:false,asaasEnvironment:'sandbox',asaasApiKey:'$aact_test_fake_never_sent_to_asaas',version:0});
+ assert.equal(configured.status,200);assert.ok(configured.body.webhookToken);
+ await query('UPDATE cowork.commercial_settings SET access_homologated=true,webhook_verified_at=now() WHERE context_id=$1',[context]);
+ const enabled=await privateRequest('PUT','/v1/cowork/commercial',session,{schedule,cancellation:{cutoffHours:24,refundPercent:100},salesEnabled:true,asaasEnvironment:'sandbox',version:1});assert.equal(enabled.status,200);
+ const makeSelection=(offset)=>({typeId:choice.id,mode:'hour',date:day(offset),time:'10:00',hours:1,version:site.version});
+ const contact={name:'Teste Cowork',email:'cowork@example.invalid',phone:'11999999999',acknowledged:true};
+ const selection=makeSelection(7),key=randomUUID();
+ const availability=await request('POST','/v1/public/cowork/beedo/availability',selection);assert.equal(availability.body.available,1);
+ const held=await request('POST','/v1/public/cowork/beedo/bookings',{...selection,...contact},{'idempotency-key':key});assert.equal(held.status,201);assert.ok(held.body.roomName);
+ const replay=await request('POST','/v1/public/cowork/beedo/bookings',{...selection,...contact},{'idempotency-key':key});assert.equal(replay.body.id,held.body.id);
+ await assert.rejects(request('POST','/v1/public/cowork/beedo/bookings',{...selection,...contact},{'idempotency-key':randomUUID()}),error=>error.status===409);
+ const checkout=await request('POST',`/v1/public/cowork/beedo/bookings/${held.body.id}/checkout`,{}, {'x-cowork-booking-token':held.body.accessToken});assert.equal(checkout.status,200);assert.match(checkout.body.checkoutUrl,/checkout-qa-1/);
+ // The documented Asaas event example does not include externalReference.
+ const event={id:'evt-qa-'+randomUUID(),event:'CHECKOUT_PAID',checkout:{id:'checkout-qa-1',status:'PAID'}};
+ const hook=`/v1/public/cowork-webhooks/asaas/${context}`;
+ assert.equal((await request('POST',hook,event,{'asaas-access-token':configured.body.webhookToken})).status,200);
+ assert.equal((await request('POST',hook,event,{'asaas-access-token':configured.body.webhookToken})).status,200);
+ await worker.processPending();
+ const confirmed=(await query('SELECT status,payment_status,access_status FROM cowork.bookings WHERE id=$1',[held.body.id])).rows[0];assert.deepEqual(confirmed,{status:'confirmed',payment_status:'paid',access_status:'pending'});
+ assert.equal((await query('SELECT count(*)::integer AS count FROM cowork.payment_events WHERE id=$1',[event.id])).rows[0].count,1);
+ await request('POST',hook,{id:'evt-qa-'+randomUUID(),event:'CHECKOUT_CREATED',checkout:{id:'checkout-qa-1',status:'ACTIVE'}},{'asaas-access-token':configured.body.webhookToken});
+ await request('POST',hook,{id:'evt-qa-'+randomUUID(),event:'CHECKOUT_EXPIRED',checkout:{id:'checkout-qa-1',status:'EXPIRED'}},{'asaas-access-token':configured.body.webhookToken});
+ await handler().processPending();
+ assert.deepEqual((await query('SELECT status,payment_status FROM cowork.bookings WHERE id=$1',[held.body.id])).rows[0],{status:'confirmed',payment_status:'paid'});
+ const lateSelection=makeSelection(8),late=await request('POST','/v1/public/cowork/beedo/bookings',{...lateSelection,...contact},{'idempotency-key':randomUUID()});
+ const earlyEvent={id:'evt-qa-'+randomUUID(),event:'CHECKOUT_CREATED',checkout:{id:'checkout-qa-2',status:'ACTIVE'}};
+ await request('POST',hook,earlyEvent,{'asaas-access-token':configured.body.webhookToken});
+ await worker.processPending();
+ assert.deepEqual((await query('SELECT processed_at,error_code FROM cowork.payment_events WHERE id=$1',[earlyEvent.id])).rows[0],{processed_at:null,error_code:'CHECKOUT_UNMATCHED'});
+ const lateCheckout=await request('POST',`/v1/public/cowork/beedo/bookings/${late.body.id}/checkout`,{}, {'x-cowork-booking-token':late.body.accessToken});assert.equal(lateCheckout.status,200);
+ await worker.processPending();
+ assert.equal((await query('SELECT error_code FROM cowork.payment_events WHERE id=$1',[earlyEvent.id])).rows[0].error_code,null);
+ await query("UPDATE cowork.bookings SET hold_expires_at=now()-interval '1 minute' WHERE id=$1",[late.body.id]);await worker.processPending();
+ const replacement=await request('POST','/v1/public/cowork/beedo/bookings',{...lateSelection,...contact},{'idempotency-key':randomUUID()});assert.equal(replacement.status,201);
+ await request('POST',hook,{id:'evt-qa-'+randomUUID(),event:'CHECKOUT_PAID',checkout:{id:'checkout-qa-2',status:'PAID'}},{'asaas-access-token':configured.body.webhookToken});await worker.processPending();
+ const lateResult=(await query('SELECT status,payment_status FROM cowork.bookings WHERE id=$1',[late.body.id])).rows[0];assert.deepEqual(lateResult,{status:'payment_review',payment_status:'refund_pending'});
+ assert.equal((await query('SELECT status FROM cowork.bookings WHERE id=$1',[replacement.body.id])).rows[0].status,'held');
+ console.log('PASS: isolated cowork hold, one-room collision, idempotency, checkout, authenticated duplicate webhook, restart recovery and late-payment compensation state; no external payment or equipment used.');
+}finally{await pool.end();}

@@ -1,0 +1,23 @@
+[Unit]
+Description=NodeOS community lifecycle maintenance
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nodeos
+WorkingDirectory=/opt/noduos/current
+EnvironmentFile=/etc/noduos/runtime.env
+ExecStart=/usr/bin/node apps/api/src/community-lifecycle-worker.mjs
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+.voip-workspace{display:grid;gap:20px}
+.voip-workspace .ui-stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+.voip-explainer{margin:4px 0 20px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.voip-explainer summary{cursor:pointer;font-weight:650;color:var(--ink);padding:4px 0}
+.voip-explainer ol{margin:10px 0 0;padding-left:18px;display:grid;gap:6px}
+.voip-list{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+.voip-row{display:flex;align-items:center;gap:14px;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:#fff}
+.voip-row>div{flex:1;min-width:0;display:grid;gap:2px}
+.voip-row strong{font-size:13px}
+.voip-row small{color:var(--muted);font-size:11px}
+.voip-chip{display:grid;place-items:center;min-width:44px;height:44px;padding:0 6px;border-radius:12px;background:var(--brand-soft);color:var(--brand-ink);font-weight:800;font-size:13px;flex-shrink:0}
+.voip-chip-pending{background:#fff7e7;color:#ae8546}
+.voip-subhead{display:flex;align-items:center;gap:8px;margin:24px 0 10px;font-size:13px}
+.voip-subhead small{padding:2px 7px;border:1px solid var(--line);border-radius:999px;background:#f7f8fa;color:var(--muted);font-size:10px}
+.voip-phone-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.voip-phone-row input{flex:1}
+@media(max-width:720px){.voip-row{flex-wrap:wrap}}

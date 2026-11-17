@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#1f2937" />
+    <meta name="nodeos-ui-release" content="2026.10.23-device-batch-1" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/nodeos-icon.svg" type="image/svg+xml" />
     <title>NodeOS</title>
@@ -11,6 +12,6 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
+    <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>{const hadController=Boolean(navigator.serviceWorker.controller);navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)location.reload();});navigator.serviceWorker.register('/sw.js?v=20261023-portal-premium-1',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});});</script>
   </body>
 </html>

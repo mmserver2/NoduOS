@@ -1,0 +1,10 @@
+[Unit]
+Description=NodeOS complete recovery backup (brief API write pause)
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/noduos-full-backup
+TimeoutStartSec=15min
+UMask=0077

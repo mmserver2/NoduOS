@@ -1,0 +1,24 @@
+import {useEffect,useMemo,useState} from 'react';
+import {AppIcon} from './AppIcon.js';
+import {CoworkManager} from './Cowork.js';
+import './cowork-next.css';
+
+type Booking={id:string;status:string;payment_status:string;access_status:string;contact_name:string;contact_email:string;mode:string;quoted_cents:number;starts_at:string;ends_at:string;room_name:string;hold_expires_at:string};
+const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
+const stamp=(value:string)=>new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(value));
+const stateLabel:Record<string,string>={held:'Sala retida',checkout_pending:'Aguardando pagamento',confirmed:'Confirmada',expired:'Expirada',cancelled:'Cancelada',payment_review:'Conciliação necessária'};
+const paymentLabel:Record<string,string>={not_created:'Não iniciado',pending:'Aguardando',paid:'Pago',refund_pending:'Estorno pendente',refunded:'Devolvido',review:'Em análise'};
+const accessLabel:Record<string,string>={not_requested:'Não solicitado',pending:'Sincronização pendente',ready:'Pronto',failed:'Falhou',revocation_pending:'Revogação pendente',revoked:'Revogado'};
+
+export function CoworkOperations({token,notify}:{token:string;notify:(message:string)=>void}){
+ const [items,setItems]=useState<Booking[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[tab,setTab]=useState<'agenda'|'requests'>('agenda');
+ async function load(){setLoading(true);setError('');try{const response=await fetch('/api/v1/cowork/bookings',{headers:{authorization:`Bearer ${token}`}});const body=await response.json();if(!response.ok)throw new Error(body.error?.message||'Não foi possível consultar a agenda.');setItems(body.items||[]);}catch(cause){setError(cause instanceof Error?cause.message:'Falha ao consultar a agenda.');}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[token]);
+ const stats=useMemo(()=>({confirmed:items.filter(item=>item.status==='confirmed').length,holds:items.filter(item=>['held','checkout_pending'].includes(item.status)).length,attention:items.filter(item=>item.status==='payment_review'||['failed','revocation_pending'].includes(item.access_status)||['review','refund_pending'].includes(item.payment_status)).length}),[items]);
+ return <div className="cwx-operations">
+  <header className="cwx-manager-head"><div><span className="cwx-overline">OPERAÇÃO DO COWORK</span><h1>Reservas e solicitações</h1><p>Agenda por sala, pagamento e acesso têm estados independentes. Nenhuma pendência é tratada como concluída.</p></div><button className="secondary" onClick={()=>void load()} disabled={loading}><AppIcon name="refresh" size={16}/> Atualizar</button></header>
+  <div className="cwx-operation-stats"><div><AppIcon name="check" size={19}/><strong>{stats.confirmed}</strong><span>Reservas confirmadas</span></div><div><AppIcon name="clock" size={19}/><strong>{stats.holds}</strong><span>Retenções e checkouts</span></div><div><AppIcon name="notices" size={19}/><strong>{stats.attention}</strong><span>Precisam de atenção</span></div></div>
+  <nav className="cwx-operation-tabs" aria-label="Tipo de atendimento"><button className={tab==='agenda'?'active':''} onClick={()=>setTab('agenda')}>Agenda e pagamentos</button><button className={tab==='requests'?'active':''} onClick={()=>setTab('requests')}>Solicitações manuais</button></nav>
+  {tab==='agenda'?<section className="cwx-operation-panel"><div className="cwx-operation-heading"><div><span className="cwx-overline">AGENDA REAL</span><h2>Reservas por sala física</h2><p>Últimos 200 registros. O estado do equipamento não é inferido do pagamento.</p></div></div>{error&&<p role="alert" className="cwx-form-error">{error}</p>}{loading?<p role="status">Consultando reservas…</p>:items.length===0?<div className="cwx-operation-empty"><AppIcon name="reservations" size={28}/><h3>Nenhuma reserva automática ainda.</h3><p>O catálogo pode continuar recebendo solicitações manuais enquanto a venda online não está pronta.</p></div>:<div className="cwx-booking-list">{items.map(item=><article key={item.id} className="cwx-booking-row"><div className="cwx-booking-row-main"><span className="cwx-overline">{item.room_name} · {item.mode==='hour'?'Por hora':item.mode==='half'?'Meio turno':'Turno completo'}</span><h3>{item.contact_name}</h3><p>{stamp(item.starts_at)} — {stamp(item.ends_at)}</p><small>{item.contact_email} · {item.id}</small></div><div className="cwx-booking-row-detail"><strong>{money(item.quoted_cents)}</strong><span>Reserva: {stateLabel[item.status]||item.status}</span><span>Pagamento: {paymentLabel[item.payment_status]||item.payment_status}</span><span>Acesso: {accessLabel[item.access_status]||item.access_status}</span></div></article>)}</div>}</section>:<CoworkManager token={token} notify={notify}/>}
+ </div>;
+}

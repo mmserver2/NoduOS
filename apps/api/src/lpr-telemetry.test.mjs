@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {validateLprTelemetry,lprServerSnapshot} from './lpr-telemetry.mjs';
+const input={host:'LPR',uptimeSeconds:100,cpu:{model:'CPU',cores:8,usedPercent:15},memory:{totalBytes:1000,usedBytes:400,usedPercent:40},disks:[],network:[],worker:{selectedCameras:1,pendingEvents:0}};
+test('normalizes telemetry and refuses invalid totals',()=>{assert.equal(validateLprTelemetry(input).worker.selectedCameras,1);assert.throws(()=>validateLprTelemetry({...input,memory:{totalBytes:1,usedBytes:2}}))});
+test('marks old samples unavailable rather than online',()=>{const map=new Map([['a',{at:1000,payload:validateLprTelemetry(input)}]]);assert.equal(lprServerSnapshot(map,5000).status,'online');assert.equal(lprServerSnapshot(map,100000).status,'unavailable')});

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+exec 9>/run/lock/noduos-full-backup.lock
+flock -n 9 || { echo 'Another full backup is running' >&2; exit 1; }
+root=/opt/noduos/shared/backups/full
+install -d -m 0700 "$root"
+stage=$(mktemp -d "$root/.partial-XXXXXXXX")
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+release=$(readlink -f /opt/noduos/current)
+case "$release" in /opt/noduos/releases/*/app) ;; *) echo 'Unexpected release path' >&2; exit 1;; esac
+restart_api=0
+finish() {
+  if [ "$restart_api" = 1 ]; then systemctl start noduos-api; fi
+}
+trap finish EXIT
+# Quiesce application writes only while database and durable files are captured.
+if systemctl is-active --quiet noduos-api; then restart_api=1; systemctl stop noduos-api; fi
+runuser -u postgres -- pg_dump --format=custom --no-owner --no-acl noduos > "$stage/database.dump"
+runuser -u postgres -- pg_dumpall --globals-only > "$stage/database-globals.sql"
+tar -czf "$stage/durable-files.tgz" -C / \
+  opt/noduos/shared/secrets opt/noduos/shared/person-photos \
+  opt/noduos/shared/storage opt/noduos/shared/config opt/noduos/shared/manifests \
+  etc/noduos etc/wireguard etc/nginx etc/systemd/system \
+  usr/local/lib/noduos usr/local/sbin/noduos-backup usr/local/sbin/noduos-full-backup
+if [ "$restart_api" = 1 ]; then systemctl start noduos-api; restart_api=0; fi
+tar -czf "$stage/release.tgz" -C "$release" .
+tar --exclude=node_modules --exclude=.git -czf "$stage/source.tgz" -C /opt/noduos/repo .
+git -c safe.directory=/opt/noduos/repo -C /opt/noduos/repo bundle create "$stage/history.bundle" --all
+chmod 0600 "$stage"/*
+printf 'created_utc=%s\nrelease=%s\n' "$stamp" "$release" > "$stage/manifest.txt"
+runuser -u nodeos -- git -C /opt/noduos/repo rev-parse HEAD >> "$stage/manifest.txt"
+pg_restore --list "$stage/database.dump" >/dev/null
+for archive in "$stage"/*.tgz; do gzip -t "$archive"; tar -tzf "$archive" >/dev/null; done
+(cd "$stage" && sha256sum database.dump database-globals.sql durable-files.tgz release.tgz source.tgz history.bundle manifest.txt > SHA256SUMS)
+destination="$root/noduos-full-$stamp"
+mv "$stage" "$destination"
+printf 'full_backup=%s\n' "$destination"
