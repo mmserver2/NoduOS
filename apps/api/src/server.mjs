@@ -1174,7 +1174,7 @@ async function hikvisionRemoteOpen(point,scope){
 
 async function evaluateLprAccessAutomations(session,event,correlationId){
  const recent=Math.abs(Date.now()-Date.parse(event.observedAt));if(!Number.isFinite(recent)||recent>20000)return;
- const automations=await withTenant(session,c=>c.query(`SELECT a.id,a.name,a.status,a.min_confidence,a.cooldown_seconds,a.profile_kinds,a.access_point_id,p.name AS point_name,p.status AS point_status,p.opening_enabled,p.camera_device_id,p.door_number,p.mip_device_address,p.device_id,d.profile_id,d.integration_protocol,d.api_scheme,d.api_port,d.ip_address FROM community.video_access_automations a JOIN community.access_points p ON p.id=a.access_point_id AND p.tenant_id=a.tenant_id AND p.context_id=a.context_id JOIN ops.devices d ON d.id=p.device_id AND d.tenant_id=p.tenant_id AND d.context_id=p.context_id WHERE a.tenant_id=$1 AND a.context_id=$2 AND a.condominium_id=$3 AND a.camera_device_id=$4 AND a.status IN ('test','active') ORDER BY a.created_at`,[session.tenantId,session.contextId,session.condominiumId,event.deviceId]));
+ const automations=await withTenant(session,c=>c.query(`SELECT a.id,a.name,a.status,a.min_confidence,a.cooldown_seconds,a.profile_kinds,a.access_point_id,p.name AS point_name,p.status AS point_status,p.opening_enabled,p.camera_device_id,p.door_number,p.mip_device_address,p.device_id,d.profile_id,d.integration_protocol,d.api_scheme,d.api_port,d.ip_address FROM community.video_access_automations a JOIN community.access_points p ON p.id=a.access_point_id AND p.tenant_id=a.tenant_id AND p.context_id=a.context_id JOIN ops.devices d ON d.id=p.device_id AND d.tenant_id=p.tenant_id AND d.context_id=p.context_id WHERE a.tenant_id=$1 AND a.context_id=$2 AND a.condominium_id=$3 AND a.camera_device_id=$4 AND a.trigger_type='lpr' AND a.status IN ('test','active') ORDER BY a.created_at`,[session.tenantId,session.contextId,session.condominiumId,event.deviceId]));
  for(const a of automations.rows){
   const profile=deviceProfileById(a.profile_id);let state='unmatched',vehicleId=null,detail='Placa não vinculada a veículo autorizado nesta passagem.';
   const vehicle=await withTenant(session,c=>c.query(`SELECT v.id,v.person_id,v.location_id,v.label FROM community.registered_vehicles v JOIN ops.people resident ON resident.id=v.person_id AND resident.tenant_id=v.tenant_id AND resident.context_id=v.context_id AND resident.status='active' AND (cardinality($5::text[])=0 OR resident.person_kind=ANY($5::text[])) JOIN community.assignments assignment ON assignment.person_id=v.person_id AND assignment.location_id=v.location_id AND assignment.tenant_id=v.tenant_id AND assignment.context_id=v.context_id AND assignment.status='active' AND assignment.valid_from<=now() AND (assignment.valid_until IS NULL OR assignment.valid_until>now()) WHERE v.tenant_id=$1 AND v.context_id=$2 AND v.condominium_id=$3 AND upper(regexp_replace(v.plate,'[^A-Z0-9]','','g'))=$4 AND v.enabled LIMIT 1`,[session.tenantId,session.contextId,session.condominiumId,event.plate,a.profile_kinds||[]]));
@@ -1193,6 +1193,22 @@ async function evaluateLprAccessAutomations(session,event,correlationId){
   if(a.status!=='active'||a.point_status!=='active'||!a.opening_enabled||profile?.status!=='ready'||!profile.features?.includes('door-control')||!authorization.rowCount){await withTenant(session,c=>c.query(`UPDATE community.video_access_automation_runs SET state='failed',detail='Passagem, permissão ou equipamento indisponível; acionamento bloqueado.',updated_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3`,[prepared,session.tenantId,session.contextId]));continue;}
   let outcome=await hikvisionRemoteOpen(a,session),attempts=1;if(outcome==='rejected'){outcome=await hikvisionRemoteOpen(a,session);attempts=2;}
   await withTenant(session,async c=>{await c.query(`UPDATE community.video_access_automation_runs SET state=$1,attempt_count=$2,detail=$3,updated_at=now() WHERE id=$4 AND tenant_id=$5 AND context_id=$6`,[outcome,attempts,outcome==='accepted'?'Comando aceito pelo equipamento; abertura física não confirmada.':outcome==='rejected'?'Equipamento rejeitou duas tentativas.':'Resposta incerta; não houve nova tentativa.',prepared,session.tenantId,session.contextId]);await audit(c,session,'video.access_automation.result','VideoAccessAutomation',a.id,correlationId,{runId:prepared,plate:event.plate,state:outcome,attempts,pointId:a.access_point_id,controllerDeviceId:a.device_id,output:a.door_number,vehicleId});});
+ }
+}
+
+async function evaluateRuleTriggeredAutomations(session,incident,correlationId){
+ const automations=await withTenant(session,c=>c.query(`SELECT id,name,status,min_confidence,cooldown_seconds FROM community.video_access_automations WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND camera_device_id=$4 AND trigger_type=$5 AND action_type='notify' AND status IN ('test','active') ORDER BY created_at`,[session.tenantId,session.contextId,session.condominiumId,incident.deviceId,incident.kind]));
+ for(const a of automations.rows){
+  if(incident.confidence!=null&&Number(incident.confidence)<Number(a.min_confidence))continue;
+  await withTenant(session,async c=>{
+   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`${session.tenantId}:${session.contextId}:${a.id}:${incident.id}`]);
+   const cooldown=await c.query(`SELECT 1 FROM community.video_rule_automation_runs WHERE tenant_id=$1 AND context_id=$2 AND automation_id=$3 AND state='notified' AND created_at>now()-($4::int * interval '1 second') LIMIT 1`,[session.tenantId,session.contextId,a.id,a.cooldown_seconds]);
+   const state=cooldown.rowCount?'failed':'notified';
+   const detail=cooldown.rowCount?'Automação disparou recentemente; intervalo de proteção aplicado.':(a.status==='test'?'Modo de teste: notificação enviada apenas para validação.':'Notificação enviada.');
+   const inserted=await c.query(`INSERT INTO community.video_rule_automation_runs(tenant_id,context_id,automation_id,incident_id,rule_id,kind,confidence,state,detail) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(tenant_id,context_id,automation_id,incident_id) DO NOTHING RETURNING id`,[session.tenantId,session.contextId,a.id,incident.id,incident.ruleId,incident.kind,incident.confidence,state,detail]);
+   if(inserted.rowCount)await audit(c,session,'video.rule_automation.evaluated','VideoAccessAutomation',a.id,correlationId,{runId:inserted.rows[0].id,incidentId:incident.id,state});
+   if(inserted.rowCount&&state==='notified')await storeAlert(c,session,{type:'video.automation.notify',severity:'medium',title:a.name,detail:'Acionado pela câmera; regra: '+incident.kind,sourceKey:'automation:'+a.id+':'+incident.id,targetType:'video',targetId:incident.id,condominiumId:session.condominiumId,occurredAt:incident.observedAt});
+  });
  }
 }
 
@@ -1682,6 +1698,10 @@ async function handleVideoAgent(req,res,url,correlationId){
    }
    return {id:incident.id,duplicate:!inserted.rowCount,collapsed:false};
   });
+  if(!result.duplicate&&!result.collapsed){
+   try{await evaluateRuleTriggeredAutomations({...session,condominiumId:agent.condominium_id},incident,correlationId);}
+   catch(error){log({level:'error',event:'video_rule_automation_evaluation_failed',correlationId,condominiumId:agent.condominium_id,detail:String(error?.message||error).slice(0,240)});}
+  }
   send(res,result.duplicate||result.collapsed?200:201,result,correlationId);return true;
  }
  if(url.pathname==='/v1/video-agent/events'&&req.method==='POST'){
