@@ -614,7 +614,7 @@ async function visionSyncStatus(){
   }catch{return null;}
 }
 async function videoIntelligenceOperations(req,res,url,session,correlationId){
-  const match=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})\/video-intelligence\/intelligence\/(rules|incidents|dashboard)(?:\/([0-9a-f-]{36}|bulk)(?:\/(acknowledge|resolve|history))?)?$/i);
+  const match=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})\/video-intelligence\/intelligence\/(rules|incidents|dashboard|search)(?:\/([0-9a-f-]{36}|bulk)(?:\/(acknowledge|resolve|history))?)?$/i);
   if(!match)return false;
   const [,condominiumId,resource,itemId,action]=match;
   if(!safeUuid(condominiumId)||(itemId&&itemId!=='bulk'&&!safeUuid(itemId)))fail(400,'VALIDATION_ERROR','Identificador inválido');
@@ -630,6 +630,28 @@ async function videoIntelligenceOperations(req,res,url,session,correlationId){
       return {cameras:cameras.rows[0],rules:rules.rows[0],queue:queue.rows,recent:recent.rows};
     }),visionSyncStatus()]);
     send(res,200,{...result,vision},correlationId);return true;
+  }
+  if(resource==='search'&&req.method==='GET'&&!itemId){
+    const qRaw=(url.searchParams.get('q')||'').trim();
+    if(qRaw.length<2||qRaw.length>60)fail(400,'VALIDATION_ERROR','Busca precisa ter entre 2 e 60 caracteres.');
+    const term='%'+qRaw.replace(/[%_\\]/g,c=>'\\'+c)+'%';
+    // Busca unificada: placas (LPR), acessos/reconhecimento facial (MIP) e ocorrências de regra,
+    // num único histórico por texto livre em vez de 3 telas desconectadas.
+    const result=await withTenant(session,c=>c.query(
+     `(SELECT 'lpr' AS source, e.id::text AS id, e.plate AS title, round(e.confidence*100)::text||'% de confiança' AS subtitle, d.name AS camera_name, e.observed_at AS occurred_at
+       FROM ops.video_lpr_events e JOIN ops.devices d ON d.id=e.device_id AND d.tenant_id=e.tenant_id AND d.context_id=e.context_id
+       WHERE e.tenant_id=$1 AND e.context_id=$2 AND e.condominium_id=$3 AND e.plate ILIKE $4)
+      UNION ALL
+      (SELECT 'access' AS source, (m.device_id::text||':'||m.event_id::text) AS id, coalesce(m.payload->>'person','Pessoa não identificada') AS title, coalesce(m.payload->>'method','') AS subtitle, d.name AS camera_name, m.occurred_at
+       FROM ops.mip_access_events m JOIN ops.devices d ON d.id=m.device_id AND d.tenant_id=m.tenant_id AND d.context_id=m.context_id
+       WHERE m.tenant_id=$1 AND m.context_id=$2 AND d.condominium_id=$3 AND (m.payload->>'person') ILIKE $4)
+      UNION ALL
+      (SELECT 'incident' AS source, i.id::text AS id, coalesce(r.name,i.kind) AS title, (CASE i.status WHEN 'new' THEN 'Novo' WHEN 'acknowledged' THEN 'Em acompanhamento' ELSE 'Resolvido' END) AS subtitle, d.name AS camera_name, i.observed_at AS occurred_at
+       FROM ops.video_intelligence_incidents i LEFT JOIN ops.video_intelligence_rules r ON r.id=i.rule_id AND r.tenant_id=i.tenant_id AND r.context_id=i.context_id LEFT JOIN ops.devices d ON d.id=i.device_id AND d.tenant_id=i.tenant_id AND d.context_id=i.context_id
+       WHERE i.tenant_id=$1 AND i.context_id=$2 AND i.condominium_id=$3 AND (coalesce(r.name,i.kind) ILIKE $4 OR coalesce(d.name,'') ILIKE $4))
+      ORDER BY occurred_at DESC LIMIT 50`,
+     [session.tenantId,session.contextId,condominiumId,term]));
+    send(res,200,{items:result.rows},correlationId);return true;
   }
   if(resource==='rules'){
     if(req.method==='GET'&&itemId&&action==='history'){
@@ -1635,9 +1657,22 @@ async function handleVideoAgent(req,res,url,correlationId){
      SET observed_at=$1,
          metadata=coalesce(metadata,'{}'::jsonb)||jsonb_build_object('occurrenceCount',coalesce((metadata->>'occurrenceCount')::int,1)+1)
      WHERE id=(SELECT id FROM ops.video_intelligence_incidents WHERE tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND rule_id=$5 AND status IN ('new','acknowledged') AND observed_at>now()-interval '15 minutes' ORDER BY observed_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED)
-     RETURNING id`,
+     RETURNING id,status,(metadata->>'occurrenceCount')::int AS occurrence_count`,
     [incident.observedAt,session.tenantId,session.contextId,agent.condominium_id,incident.ruleId]);
-   if(collapsed.rowCount)return {id:collapsed.rows[0].id,duplicate:false,collapsed:true};
+   if(collapsed.rowCount){
+    // Auto-pause (estilo PagerDuty): uma regra que dispara 20x seguidas sem NENHUMA revisão humana
+    // (ninguém assumiu/resolveu) provavelmente está mal calibrada, não detectando algo real — pausa
+    // sozinha e avisa, em vez de continuar inundando a fila até alguém notar (foi assim que a regra
+    // do Quiosque do Mario gerou 3241 incidentes em 4 dias antes de alguém perceber).
+    if(collapsed.rows[0].status==='new'&&collapsed.rows[0].occurrence_count===20){
+     const paused=await c.query("UPDATE ops.video_intelligence_rules SET enabled=false,updated_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND enabled RETURNING name",[incident.ruleId,session.tenantId,session.contextId]);
+     if(paused.rowCount){
+      await audit(c,session,'video.rule.autopaused','VideoIntelligenceRule',incident.ruleId,correlationId,{reason:'repeated_without_review',occurrenceCount:20});
+      await storeAlert(c,session,{type:'video.rule.autopaused',severity:'high',title:'Regra de vídeo pausada automaticamente',detail:'A regra "'+paused.rows[0].name+'" disparou 20 vezes seguidas sem ser assumida ou resolvida e foi pausada automaticamente. Revise a câmera e os limiares antes de reativar.',sourceKey:'rule-autopause:'+incident.ruleId+':'+incident.observedAt.slice(0,10),targetType:'video',targetId:incident.ruleId,condominiumId:agent.condominium_id,occurredAt:incident.observedAt});
+     }
+    }
+    return {id:collapsed.rows[0].id,duplicate:false,collapsed:true};
+   }
    const inserted=await c.query("INSERT INTO ops.video_intelligence_incidents(id,tenant_id,context_id,condominium_id,rule_id,device_id,kind,subject_type,confidence,observed_at,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id",[incident.id,session.tenantId,session.contextId,agent.condominium_id,incident.ruleId,incident.deviceId,incident.kind,incident.subjectType,incident.confidence,incident.observedAt,JSON.stringify({...incident.metadata,occurrenceCount:1})]);
    if(inserted.rowCount){
     await audit(c,session,'video.incident.detected','VideoIntelligenceIncident',incident.id,correlationId,{ruleId:incident.ruleId,deviceId:incident.deviceId,kind:incident.kind});
