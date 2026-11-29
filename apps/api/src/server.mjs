@@ -594,6 +594,13 @@ async function enabledModules(session,...ids) { await withTenant(session,client=
 function videoRuleManager(session){
   if(!['owner','admin'].includes(session.role))fail(403,'VIDEO_RULES_MANAGER_REQUIRED','Somente gestores podem alterar regras de inteligência de vídeo.');
 }
+async function visionSyncStatus(){
+  try{
+    const raw=await readFile('/var/lib/noduos-vision-status/status.json','utf8');
+    const parsed=JSON.parse(raw);
+    return {registered:Number(parsed.registered)||0,published:Number(parsed.published)||0,reachable:Number(parsed.reachable)||0,pending:Number(parsed.pending)||0,generatedAt:typeof parsed.generatedAt==='string'?parsed.generatedAt:null};
+  }catch{return null;}
+}
 async function videoIntelligenceOperations(req,res,url,session,correlationId){
   const match=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})\/video-intelligence\/intelligence\/(rules|incidents|dashboard)(?:\/([0-9a-f-]{36}|bulk)(?:\/(acknowledge|resolve|history))?)?$/i);
   if(!match)return false;
@@ -601,7 +608,7 @@ async function videoIntelligenceOperations(req,res,url,session,correlationId){
   if(!safeUuid(condominiumId)||(itemId&&itemId!=='bulk'&&!safeUuid(itemId)))fail(400,'VALIDATION_ERROR','Identificador inválido');
   requireCapability(session,'condo.devices.read');await enabledModules(session,'condo.devices');
   if(resource==='dashboard'&&req.method==='GET'){
-    const result=await withTenant(session,async client=>{
+    const [result,vision]=await Promise.all([withTenant(session,async client=>{
       const [cameras,rules,queue,recent]=await Promise.all([
         client.query("SELECT count(*)::int AS total,count(*) FILTER (WHERE status='online')::int AS online,count(*) FILTER (WHERE status<>'online')::int AS attention FROM ops.devices WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND kind='camera'",[session.tenantId,session.contextId,condominiumId]),
         client.query("SELECT count(*)::int AS total,count(*) FILTER (WHERE enabled)::int AS active FROM ops.video_intelligence_rules WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3",[session.tenantId,session.contextId,condominiumId]),
@@ -609,8 +616,8 @@ async function videoIntelligenceOperations(req,res,url,session,correlationId){
         client.query("SELECT i.id,i.kind,i.subject_type,i.confidence,i.observed_at,i.status,COALESCE(r.severity,'medium') AS severity,d.name AS camera_name,r.name AS rule_name FROM ops.video_intelligence_incidents i LEFT JOIN ops.devices d ON d.id=i.device_id AND d.tenant_id=i.tenant_id AND d.context_id=i.context_id LEFT JOIN ops.video_intelligence_rules r ON r.id=i.rule_id AND r.tenant_id=i.tenant_id AND r.context_id=i.context_id WHERE i.tenant_id=$1 AND i.context_id=$2 AND i.condominium_id=$3 ORDER BY i.observed_at DESC LIMIT 12",[session.tenantId,session.contextId,condominiumId])
       ]);
       return {cameras:cameras.rows[0],rules:rules.rows[0],queue:queue.rows,recent:recent.rows};
-    });
-    send(res,200,result,correlationId);return true;
+    }),visionSyncStatus()]);
+    send(res,200,{...result,vision},correlationId);return true;
   }
   if(resource==='rules'){
     if(req.method==='GET'&&itemId&&action==='history'){

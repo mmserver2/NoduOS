@@ -86,4 +86,11 @@ await atomic(directory+'/state.json',JSON.stringify({managed:nextManaged,sources
 await atomic(directory+'/inventory.json',JSON.stringify(manifest)+'\n',0o640);
 const gid=Number(execFileSync('getent',['group','nodeos-vision'],{encoding:'utf8'}).split(':')[2]);
 await chown(directory+'/inventory.json',0,gid);
-console.log(JSON.stringify({registered:rows.length,published:cameras.length,reachable:cameras.filter(c=>c.available).length,pending:pending.length}));
+// Status-only summary (no camera names, IPs or RTSP sources) so noduos-api can show
+// sync health in the UI without needing access to the sensitive vision inventory.
+const statusSummary={registered:rows.length,published:cameras.length,reachable:cameras.filter(c=>c.available).length,pending:pending.length,generatedAt:new Date().toISOString()};
+const statusDir='/var/lib/noduos-vision-status';
+await mkdir(statusDir,{recursive:true,mode:0o755});
+await chmod(statusDir,0o755);
+await atomic(statusDir+'/status.json',JSON.stringify(statusSummary)+'\n',0o644);
+console.log(JSON.stringify(statusSummary));
