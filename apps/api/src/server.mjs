@@ -1,8 +1,16 @@
+import {individualVideoHandler,individualVideoRouteAllowed,individualVideoEnabled} from './individual-video.mjs';
+import {personVideoHandler,personVideoRouteAllowed} from './person-video.mjs';
+const videoClientRoutes=new Set(['GET /v1/portal/me','GET /v1/auth/me','GET /v1/auth/contexts','POST /v1/auth/context','POST /v1/auth/logout','POST /v1/auth/initial-password','POST /v1/auth/person-first-access','GET /v1/account','PATCH /v1/account','GET /v1/settings','GET /v1/ui/modules']);
+import {IndividualVideoStreams} from './individual-video-streams.mjs';
+import {createRecorderSources} from './recorder-sources.mjs';
+import {createAnalysisKeeper} from './recorder-analysis-keeper.mjs';
+import {recorderAutoregisterHandler} from './recorder-autoregister.mjs';
 import {consumeLocalCameraGrant} from './local-camera-grant.mjs';
 import {retryWithSubstream} from "./stream-fallback.mjs";
 import {streamFailureMessage} from "./stream-errors.mjs";
 import {parkingTransition,incidentAlert,shouldNotifyLpr} from './alert-core.mjs';
 import {storeAlert,createNotificationsHandler} from './notifications-api.mjs';
+import {createAlertChannelsHandler} from './alert-channels-api.mjs';
 import {voipHandler} from '../../../modules/condo-voip/runtime.mjs';
 import {validateLprRegion} from './lpr-region-api.mjs';
 import {validateLprSettings} from './lpr-settings.mjs';
@@ -41,6 +49,9 @@ import {communityOverviewHandler} from './community-overview.mjs';
 import {portalHandler,allowsPortalRequest} from '../../../modules/condo-residents/portal.mjs';
 import {communityManagerHandler} from '../../../modules/condo-management/community-http.mjs';
 import {communityPortalHandler} from '../../../modules/condo-management/community-portal-http.mjs';
+import {validateLocationRules,getLocationRules} from '../../../modules/condo-commonareas/runtime.mjs';
+import {commonAreasHandler} from '../../../modules/condo-commonareas/http.mjs';
+import {deliveriesHandler} from '../../../modules/condo-deliveries/deliveries.mjs';
 import {communityVisitPublicHandler} from '../../../modules/condo-management/community-visit-http.mjs';
 import {allowsCommunityPortalRequest} from '../../../modules/condo-management/community-portal-allowlist.mjs';
 import {communityEntitlements} from '../../../modules/condo-management/community-entitlements.mjs';
@@ -84,6 +95,12 @@ import { executeIdempotent } from "./idempotency.mjs";
 import { rotateSession } from "../../../modules/core-platform/runtime.mjs";
 import { commercialModules, requireModuleResource, protectedModuleField, publicModuleRecord } from "./module-registry.mjs";
 
+const videoStreams = new IndividualVideoStreams({root:process.env.NODUOS_INDIVIDUAL_VIDEO_DIR||'/opt/noduos/shared/individual-video',cookieSecure:config.cookieSecure,authorize:async p=>{try{return await withTenant(p,async c=>(await c.query(p.playback?'SELECT core.person_video_playback_allowed($1,$2) AS allowed':'SELECT core.video_stream_allowed($1,$2) AS allowed',[p.recorderId,p.sessionId])).rows[0].allowed);}catch(e){if(e.code==='42501')return false;throw e;}}});
+const videoIndividual = individualVideoHandler({withTenant,readJson,send,sameOrigin,rateLimit,hashPassword,streams:videoStreams});
+const personVideo = personVideoHandler({withTenant,readJson,send,sameOrigin,rateLimit,streams:videoStreams,requireCapability});
+const recorderSources = createRecorderSources({withTenant,markSystem:(id,ok)=>query('SELECT core.recorder_system_mark($1,$2)',[id,ok])});
+const analysisKeeper = createAnalysisKeeper({query,sources:recorderSources,log});
+const recorderAutoregister = recorderAutoregisterHandler({withTenant,readJson,send,sameOrigin,rateLimit,requireCapability,enabledModules,sources:recorderSources,stopCameraViews:id=>{for(const [pid,p] of streamPreviews)if(p.deviceId===id)stopStreamPreview(pid);}});
 const startedAt = Date.now();
 const metrics = { requests: 0, errors: 0, loginsOk: 0, loginsDenied: 0 };
 const rateBuckets = new Map();
@@ -280,6 +297,7 @@ async function handlePublic(req, res, url, correlationId) {
   if(await portal.public(req,res,url,correlationId))return true;
   if(await coworkBooking.public(req,res,url,correlationId))return true;
   if(await cowork.public(req,res,url,correlationId))return true;
+  if(await videoStreams.media(req,res,url,correlationId))return true;
   if(await serveStreamPreview(req,res,url,correlationId)) return true;
   const key = routeKey(req.method, url.pathname);
   if (key === "GET /health") {
@@ -484,27 +502,30 @@ async function recorderStreamPath(device,scope,streamPath){
 }
 async function ensureMediaSource(device,scope) { const connectionAddress=await deviceAddress(scope,device); const credentials=await decryptDeviceSecret(device.id);if(!credentials.username||!credentials.password)fail(409,"STREAM_CREDENTIALS_REQUIRED","Cadastre usuário e senha da câmera antes de abrir a prévia.");const profile=device.profile_id?deviceProfileById(device.profile_id):null;const streamPath=await recorderStreamPath(device,scope,profile?.streamPath||"cam/realmonitor?channel=1&subtype=0");const source="ffmpeg:rtsp://"+encodeURIComponent(credentials.username)+":"+encodeURIComponent(credentials.password)+"@"+connectionAddress+":"+(Number(device.api_port)||554)+"/"+streamPath+"#video=h264";const response=await runtimeFetch("/api/streams",{method:"PUT",query:{name:mediaAlias(device.id),src:source},timeout:15000});if(!response.ok){log({level:"error",event:"media_source_rejected",status:response.status,detail:(await response.text()).slice(0,300)});fail(502,"MEDIA_SOURCE_REJECTED","Não foi possível conectar o serviço de vídeo à câmera.");}return mediaAlias(device.id); }
 function previewDirectory(previewId) { return path.join(process.env.STREAM_PREVIEW_DIR||"/opt/noduos/shared/stream-previews",previewId); }
-function stopStreamPreview(previewId) { const preview=streamPreviews.get(previewId);if(!preview)return;clearTimeout(preview.timer);clearInterval(preview.idleTimer);if(preview.process&&!preview.process.killed)preview.process.kill("SIGTERM");streamPreviews.delete(previewId);if(preview.directory)void rm(preview.directory,{recursive:true,force:true}); }
+function stopStreamPreview(previewId) { const preview=streamPreviews.get(previewId);if(!preview)return;clearTimeout(preview.timer);clearInterval(preview.idleTimer);if(preview.process&&!preview.process.killed)preview.process.kill("SIGTERM");streamPreviews.delete(previewId);if(preview.consumerId)void recorderSources.release(preview.consumerId);if(preview.directory)void rm(preview.directory,{recursive:true,force:true}); }
 const streamFallbackPreference=new Map();
 function markPreviewFailure(preview) {if(preview.failed)return;preview.failed=true;if(retryWithSubstream(preview)){streamFallbackPreference.set(preview.deviceId,Date.now()+5*60*1000);}else if(preview.sourceVariant==='substream'){streamFallbackPreference.delete(preview.deviceId);}if(preview.wallMode&&preview.substreamPath&&!preview.authRejected){if(preview.sourceVariant==='main')wallStreamPreference.set(preview.deviceId,'substream');else if(!preview.seenLive)wallStreamPreference.set(preview.deviceId,'main');}}
 async function previewStatus(preview) { if(preview.directory){let bytes=0,latest=0;try{for(const name of await readdir(preview.directory)){if(!/^segment-\d+\.ts$/.test(name))continue;const file=await stat(path.join(preview.directory,name));if(file.size>0){bytes+=file.size;latest=Math.max(latest,file.mtimeMs);}}}catch{}const now=Date.now(),elapsed=Math.max(1,(now-preview.startedAt)/1000);const ready=latest>0&&now-latest<12000;if(ready&&!preview.failed)preview.seenLive=true;if(!ready&&(preview.seenLive||now-preview.startedAt>25000))markPreviewFailure(preview);return {state:preview.failed?"failed":ready?"ready":"starting",bitrateKbps:ready?Math.round(bytes*8/elapsed/1000):0,bytes,latestSegmentAt:latest||null,startedAt:preview.startedAt,expiresAt:preview.expiresAt,message:preview.failed?(preview.failureMessage||"A transmissão parou de receber imagens. Reconecte a câmera."):ready?"Recebendo vídeo ao vivo.":"Conectando à câmera…"};}const elapsed=Math.max(1,(Date.now()-preview.startedAt)/1000);const response=await runtimeFetch("/api/streams",{timeout:3000});const online=response.ok;if(online)preview.seenLive=true;return {state:online?"ready":"failed",bitrateKbps:0,bytes:0,startedAt:preview.startedAt,expiresAt:preview.expiresAt,message:online?"Recebendo vídeo pelo runtime dedicado.":"Não foi possível consultar o serviço de vídeo."}; }
 async function startStreamPreview(device,{ownerUserId=null,viewerUserId=null,pointId=null,scope,wallMode=false,wallQuality="sd"}={}) {
- const connectionAddress=await deviceAddress(scope,device);
+ const channel=await recorderSources.forDevice(scope,device);
+ const connectionAddress=channel?null:await deviceAddress(scope,device);
  for(const [id,preview] of streamPreviews)if(preview.expiresAt<=Date.now()||preview.failed)stopStreamPreview(id);
  if(ownerUserId)for(const [id,preview] of streamPreviews)if(preview.ownerUserId===ownerUserId)stopStreamPreview(id);
  if([...streamPreviews.values()].filter(p=>p.deviceId===device.id).length>=3)fail(429,"STREAM_CAPACITY","Esta câmera já atende o limite de prévias simultâneas. Tente novamente em instantes.");
- const credentials=await decryptDeviceSecret(device.id);if(!credentials.username||!credentials.password)fail(409,"STREAM_CREDENTIALS_REQUIRED","Cadastre usuário e senha da câmera antes de abrir a prévia.");
+ const credentials=channel?{}:await decryptDeviceSecret(device.id);if(!channel&&(!credentials.username||!credentials.password))fail(409,"STREAM_CREDENTIALS_REQUIRED","Cadastre usuário e senha da câmera antes de abrir a prévia.");
+ if(channel)recorderSources.assertUsable(channel);
  const previewId=token(32),directory=previewDirectory(previewId);await mkdir(directory,{recursive:true,mode:0o700});
  const profile=device.profile_id?deviceProfileById(device.profile_id):null;
- const mainStreamPath=await recorderStreamPath(device,scope,profile?.streamPath||"cam/realmonitor?channel=1&subtype=0");
+ const mainStreamPath=channel?"channel":await recorderStreamPath(device,scope,profile?.streamPath||"cam/realmonitor?channel=1&subtype=0");
  const substreamPath=mainStreamPath.replace(/([?&]subtype=)0(?=&|$)/,(_,prefix)=>`${prefix}1`);
  const fallbackUntil=streamFallbackPreference.get(device.id)||0;if(fallbackUntil<=Date.now())streamFallbackPreference.delete(device.id);
  const sourceVariant=!(wallMode&&wallQuality==='hd')&&substreamPath!==mainStreamPath&&((wallMode&&wallStreamPreference.get(device.id)==='substream')||fallbackUntil>Date.now())?'substream':'main';
  const streamPath=sourceVariant==='substream'?substreamPath:mainStreamPath;
- const address="rtsp://"+encodeURIComponent(credentials.username)+":"+encodeURIComponent(credentials.password)+"@"+connectionAddress+":"+(profile?.rtspPort||554)+"/"+streamPath;
+ let address=channel?null:"rtsp://"+encodeURIComponent(credentials.username)+":"+encodeURIComponent(credentials.password)+"@"+connectionAddress+":"+(profile?.rtspPort||554)+"/"+streamPath;
  const output=path.join(directory,"index.m3u8");
  const durationMs=wallMode?5*60*1000:ownerUserId?120000:30*60*1000;
- const preview={id:previewId,deviceId:device.id,contextId:scope.contextId,directory,process:null,startedAt:Date.now(),lastAccessAt:Date.now(),expiresAt:Date.now()+durationMs,ownerUserId,viewerUserId,pointId,wallMode,sourceVariant,substreamPath:!(wallMode&&wallQuality==='hd')&&substreamPath!==mainStreamPath?substreamPath:null,failed:false,seenLive:false,timer:null,idleTimer:null};
+ if(channel){try{address=(await recorderSources.acquire(scope,channel,(wallMode&&wallQuality==="sd")?"extra":"main",{id:"preview:"+previewId,kind:"preview",ttlMs:durationMs+60000,codecs:["h264","hevc"]})).url;}catch(error){await rm(directory,{recursive:true,force:true});throw error;}}
+ const preview={id:previewId,consumerId:channel?"preview:"+previewId:null,deviceId:device.id,contextId:scope.contextId,directory,process:null,startedAt:Date.now(),lastAccessAt:Date.now(),expiresAt:Date.now()+durationMs,ownerUserId,viewerUserId,pointId,wallMode,sourceVariant,substreamPath:!(wallMode&&wallQuality==='hd')&&substreamPath!==mainStreamPath?substreamPath:null,failed:false,seenLive:false,timer:null,idleTimer:null};
  const child=spawn("ffmpeg",["-nostdin","-loglevel","error","-rtsp_transport","tcp","-timeout","10000000","-i",address,"-an","-vf",(wallMode&&wallQuality==="sd")?"fps=8,scale=640:360:force_original_aspect_ratio=decrease":ownerUserId?"fps=15":"fps=15,scale=1280:720:force_original_aspect_ratio=decrease","-c:v","libx264","-threads",(wallMode&&wallQuality==="sd")?"1":"2","-preset","ultrafast","-tune","zerolatency","-crf",(wallMode&&wallQuality==="sd")?"27":"23","-maxrate",(wallMode&&wallQuality==="sd")?"650k":ownerUserId?"3500k":"2800k","-bufsize",(wallMode&&wallQuality==="sd")?"1300k":ownerUserId?"7000k":"5600k","-pix_fmt","yuv420p","-g",(wallMode&&wallQuality==="sd")?"8":"15","-sc_threshold","0","-f","hls","-hls_time","1","-hls_list_size","12","-hls_delete_threshold","8","-hls_flags","delete_segments+append_list+temp_file","-hls_segment_filename",path.join(directory,"segment-%04d.ts"),output],{stdio:["ignore","ignore","pipe"]});
  preview.process=child;
  let ffmpegError="";child.stderr.on("data",chunk=>{ffmpegError=(ffmpegError+String(chunk).replace(/rtsp:\/\/[^\s]+/gi,"rtsp://[redacted]")).slice(-1200);});
@@ -612,7 +633,7 @@ async function videoIntelligenceOperations(req,res,url,session,correlationId){
       const body=await readJson(req);let rule;try{rule=validateVideoRule(body)}catch(error){fail(400,'VALIDATION_ERROR',error.message)}
       const id=randomUUID();
       const result=await withTenant(session,async c=>{
-        const camera=await c.query("SELECT id FROM ops.devices WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND kind='camera'",[rule.deviceId,session.tenantId,session.contextId,condominiumId]);
+        const camera=await c.query("SELECT id FROM ops.devices WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND kind='camera' AND NOT EXISTS(SELECT 1 FROM ops.recorder_channel_cameras m WHERE m.camera_id=ops.devices.id AND NOT m.enabled)",[rule.deviceId,session.tenantId,session.contextId,condominiumId]);
         if(!camera.rowCount)fail(404,'NOT_FOUND','Câmera não encontrada neste espaço.');
         const created=await c.query("INSERT INTO ops.video_intelligence_rules(id,tenant_id,context_id,condominium_id,device_id,type,name,enabled,severity,cooldown_seconds,schedule,configuration,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13) RETURNING *",[id,session.tenantId,session.contextId,condominiumId,rule.deviceId,rule.type,rule.name,rule.enabled,rule.severity,rule.cooldownSeconds,JSON.stringify(rule.schedule),JSON.stringify(rule.configuration),session.userId]);
         await audit(c,session,'video.rule.created','VideoIntelligenceRule',id,correlationId,{type:rule.type,deviceId:rule.deviceId,severity:rule.severity});return created.rows[0];
@@ -621,7 +642,7 @@ async function videoIntelligenceOperations(req,res,url,session,correlationId){
     }
     if(req.method==='PUT'&&itemId){
       const body=await readJson(req);let rule;try{rule=validateVideoRule(body)}catch(error){fail(400,'VALIDATION_ERROR',error.message)}
-      const result=await withTenant(session,async c=>{const camera=await c.query("SELECT id FROM ops.devices WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND kind='camera'",[rule.deviceId,session.tenantId,session.contextId,condominiumId]);if(!camera.rowCount)fail(404,'NOT_FOUND','Câmera não encontrada neste espaço.');const updated=await c.query("UPDATE ops.video_intelligence_rules SET device_id=$5,type=$6,name=$7,enabled=$8,severity=$9,cooldown_seconds=$10,schedule=$11::jsonb,configuration=$12::jsonb,updated_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 RETURNING *",[itemId,session.tenantId,session.contextId,condominiumId,rule.deviceId,rule.type,rule.name,rule.enabled,rule.severity,rule.cooldownSeconds,JSON.stringify(rule.schedule),JSON.stringify(rule.configuration)]);if(!updated.rowCount)fail(404,'NOT_FOUND','Regra não encontrada.');await audit(c,session,'video.rule.updated','VideoIntelligenceRule',itemId,correlationId,{type:rule.type,enabled:rule.enabled});return updated.rows[0];});send(res,200,result,correlationId);return true;
+      const result=await withTenant(session,async c=>{const camera=await c.query("SELECT id FROM ops.devices WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND kind='camera' AND NOT EXISTS(SELECT 1 FROM ops.recorder_channel_cameras m WHERE m.camera_id=ops.devices.id AND NOT m.enabled)",[rule.deviceId,session.tenantId,session.contextId,condominiumId]);if(!camera.rowCount)fail(404,'NOT_FOUND','Câmera não encontrada neste espaço.');const updated=await c.query("UPDATE ops.video_intelligence_rules SET device_id=$5,type=$6,name=$7,enabled=$8,severity=$9,cooldown_seconds=$10,schedule=$11::jsonb,configuration=$12::jsonb,updated_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 RETURNING *",[itemId,session.tenantId,session.contextId,condominiumId,rule.deviceId,rule.type,rule.name,rule.enabled,rule.severity,rule.cooldownSeconds,JSON.stringify(rule.schedule),JSON.stringify(rule.configuration)]);if(!updated.rowCount)fail(404,'NOT_FOUND','Regra não encontrada.');await audit(c,session,'video.rule.updated','VideoIntelligenceRule',itemId,correlationId,{type:rule.type,enabled:rule.enabled});return updated.rows[0];});send(res,200,result,correlationId);return true;
     }
     if(req.method==='DELETE'&&itemId){
       await withTenant(session,async c=>{const deleted=await c.query('DELETE FROM ops.video_intelligence_rules WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 RETURNING id',[itemId,session.tenantId,session.contextId,condominiumId]);if(!deleted.rowCount)fail(404,'NOT_FOUND','Regra não encontrada.');await audit(c,session,'video.rule.deleted','VideoIntelligenceRule',itemId,correlationId,{});});send(res,200,{removed:true},correlationId);return true;
@@ -663,6 +684,7 @@ async function condominiumOnboarding(req,res,url,session,correlationId) {
     if(req.method==='GET'&&!agentId){
       const result=await withTenant(session,c=>c.query('SELECT id,label,created_at,last_seen_at,revoked_at FROM ops.video_lpr_agents WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 ORDER BY created_at DESC LIMIT 50',[session.tenantId,session.contextId,condominiumId]));send(res,200,{items:result.rows},correlationId);return true;
     }
+    if((req.method==='POST'&&!agentId)||(req.method==='DELETE'&&agentId))fail(409,'PROCESSOR_MANAGED','O processamento de vídeo é gerenciado pela plataforma.');
     if(req.method==='POST'&&!agentId){
       sameOrigin(req);rateLimit(`lpr-agent-create:${session.tenantId}:${session.contextId}`,5,60000);const body=await readJson(req);const label=text(body.label,'Nome',100);const id=randomUUID(),secret=token(48);
       await withTenant(session,async c=>{const condo=await c.query("SELECT id FROM ops.condominiums WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND status='active'",[condominiumId,session.tenantId,session.contextId]);if(!condo.rowCount)fail(404,'NOT_FOUND','Ambiente não encontrado');await c.query('INSERT INTO ops.video_lpr_agents(id,tenant_id,context_id,condominium_id,created_by,label,token_hash) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,session.tenantId,session.contextId,condominiumId,session.userId,label,tokenHash(secret)]);await audit(c,session,'video.agent.created','VideoAgent',id,correlationId,{label});});
@@ -713,18 +735,18 @@ async function condominiumOnboarding(req,res,url,session,correlationId) {
   if(lprMatch){
     const [,condominiumId,deviceId]=lprMatch;
     if(!safeUuid(condominiumId)||(deviceId&&!safeUuid(deviceId)))fail(400,"VALIDATION_ERROR","Identificador inválido");
-    requireCapability(session,"condo.devices.read");await enabledModules(session,"condo.devices");
+    requireCapability(session,"condo.cameras.read");await enabledModules(session,"condo.cameras","condo.devices");
     if(req.method==="GET"&&!deviceId){
-      const result=await withTenant(session,async client=>{const cameras=await client.query("SELECT d.id,d.name,d.kind,d.status,d.ip_address,COALESCE(s.selected,false) AS selected,(COALESCE(s.selected,false) OR EXISTS(SELECT 1 FROM ops.video_intelligence_rules vr WHERE vr.tenant_id=d.tenant_id AND vr.context_id=d.context_id AND vr.condominium_id=d.condominium_id AND vr.device_id=d.id AND vr.enabled)) AS monitored,s.region,s.settings,(s.device_id IS NOT NULL) AS configured FROM ops.devices d LEFT JOIN ops.video_lpr_selection s ON s.tenant_id=d.tenant_id AND s.context_id=d.context_id AND s.condominium_id=d.condominium_id AND s.device_id=d.id WHERE d.tenant_id=$1 AND d.context_id=$2 AND d.condominium_id=$3 AND d.kind='camera' ORDER BY d.name",[session.tenantId,session.contextId,condominiumId]);const status=await client.query("SELECT count(*)::int AS configured,max(last_seen_at) AS last_seen_at,COALESCE(bool_or(last_seen_at>now()-interval '90 seconds'),false) AS connected,COALESCE(array_agg(id),'{}') AS agent_ids FROM ops.video_lpr_agents WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND revoked_at IS NULL",[session.tenantId,session.contextId,condominiumId]);return {cameras:cameras.rows,status:status.rows[0]};});
+      const result=await withTenant(session,async client=>{const cameras=await client.query("SELECT d.id,d.name,d.kind,d.status,d.ip_address,COALESCE(s.selected,false) AS selected,(COALESCE(s.selected,false) OR EXISTS(SELECT 1 FROM ops.video_intelligence_rules vr WHERE vr.tenant_id=d.tenant_id AND vr.context_id=d.context_id AND vr.condominium_id=d.condominium_id AND vr.device_id=d.id AND vr.enabled)) AS monitored,s.region,s.settings,(s.device_id IS NOT NULL) AS configured FROM ops.devices d LEFT JOIN ops.video_lpr_selection s ON s.tenant_id=d.tenant_id AND s.context_id=d.context_id AND s.condominium_id=d.condominium_id AND s.device_id=d.id WHERE d.tenant_id=$1 AND d.context_id=$2 AND d.condominium_id=$3 AND d.kind='camera' AND NOT EXISTS(SELECT 1 FROM ops.recorder_channel_cameras m WHERE m.camera_id=d.id AND NOT m.enabled) ORDER BY d.name",[session.tenantId,session.contextId,condominiumId]);const status=await client.query("SELECT count(*)::int AS configured,max(last_seen_at) AS last_seen_at,COALESCE(bool_or(last_seen_at>now()-interval '90 seconds'),false) AS connected,COALESCE(array_agg(id),'{}') AS agent_ids FROM ops.video_lpr_agents WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND revoked_at IS NULL",[session.tenantId,session.contextId,condominiumId]);return {cameras:cameras.rows.map(c=>({...c,feed:analysisKeeper.state(c.id)})),status:status.rows[0]};});
       const states=cameraProcessingStates(lprTelemetry,result.status.agent_ids,result.cameras.filter(camera=>camera.monitored).map(camera=>camera.id));send(res,200,{items:result.cameras.map(camera=>{const processing=camera.monitored?states[camera.id]:null;return {...camera,processingState:camera.monitored?(processing?.state||'unknown'):'inactive',processing:processing?{processedFrames:processing.processedFrames,candidates:processing.candidates,ocr:processing.ocr,confirmed:processing.confirmed,lastFrameAgeSeconds:processing.lastFrameAgeSeconds,latestCandidate:processing.latestCandidate,parking:processing.parking||[]}:null};}),engineStatus:result.status.connected?'connected':result.status.configured?'offline':'unconfigured',lastSeenAt:result.status.last_seen_at},correlationId);return true;
     }
     if(req.method==="PUT"&&deviceId){
-      requireCapability(session,"condo.devices.write");sameOrigin(req);const body=await readJson(req);if(typeof body.selected!=="boolean")fail(400,"VALIDATION_ERROR","Seleção inválida");
+      requireCapability(session,"condo.cameras.write");sameOrigin(req);const body=await readJson(req);if(typeof body.selected!=="boolean")fail(400,"VALIDATION_ERROR","Seleção inválida");
       const regionProvided=Object.hasOwn(body,'region');const region=regionProvided?validateLprRegion(body.region):null;const settingsProvided=Object.hasOwn(body,'settings');const settings=settingsProvided?validateLprSettings(body.settings):null;
       const result=await withTenant(session,async client=>{const found=await client.query("SELECT id FROM ops.devices WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND id=$4 AND kind='camera'",[session.tenantId,session.contextId,condominiumId,deviceId]);if(!found.rows.length)fail(404,"NOT_FOUND","Câmera não encontrada");const row=await client.query("INSERT INTO ops.video_lpr_selection(tenant_id,context_id,condominium_id,device_id,selected,updated_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(tenant_id,context_id,condominium_id,device_id) DO UPDATE SET selected=EXCLUDED.selected,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING selected",[session.tenantId,session.contextId,condominiumId,deviceId,body.selected,session.userId]);if(regionProvided)await client.query("UPDATE ops.video_lpr_selection SET region=$5::jsonb WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND device_id=$4",[session.tenantId,session.contextId,condominiumId,deviceId,JSON.stringify(region)]);if(settingsProvided)await client.query("UPDATE ops.video_lpr_selection SET settings=$5::jsonb WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND device_id=$4",[session.tenantId,session.contextId,condominiumId,deviceId,JSON.stringify(settings)]);await audit(client,session,"video.lpr.selection.changed","Device",deviceId,correlationId,{selected:body.selected,regionChanged:regionProvided,settingsChanged:settingsProvided});return {...row.rows[0],...(regionProvided?{region}:{})};});send(res,200,result,correlationId);return true;
     }
     if(req.method==="DELETE"&&deviceId){
-      requireCapability(session,"condo.devices.write");sameOrigin(req);
+      requireCapability(session,"condo.cameras.write");sameOrigin(req);
       const removed=await withTenant(session,async client=>{
         const result=await client.query('DELETE FROM ops.video_lpr_selection WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND device_id=$4 RETURNING device_id',[session.tenantId,session.contextId,condominiumId,deviceId]);
         if(!result.rowCount)fail(404,'NOT_FOUND','Configuração de LPR não encontrada');
@@ -778,9 +800,19 @@ async function condominiumOnboarding(req,res,url,session,correlationId) {
      await withTenant(session,client=>audit(client,session,"device.intelbras.inspected","Device",deviceId,correlationId,{available:result.items.filter(i=>i.state==="available").map(i=>i.id),configurationChanged:false}));
      send(res,200,result,correlationId);return true;
     }
+    if(["probe","stream-test"].includes(deviceAction)&&req.method==="POST"&&device.kind==="camera"&&!device.ip_address){
+     const channel=await recorderSources.forDevice(session,device);
+     if(channel){
+      requireCapability(session,"condo.cameras.read");sameOrigin(req);
+      let reachable=false,detail="";
+      try{const lease=await recorderSources.acquire(session,channel,"extra",{id:"probe:"+device.id+":"+token(6),kind:"test",ttlMs:30000,codecs:["h264","hevc"]});await recorderSources.release(lease.leaseId);reachable=true;detail="O gravador entregou vídeo deste canal.";}catch(error){detail=error?.status?error.message:"O canal não entregou vídeo.";}
+      const current={...device,status:reachable?"online":"offline"};
+      send(res,200,deviceAction==="probe"?current:{stream:{reachable,detail,port:0},device:current},correlationId);return true;
+     }
+    }
     if(deviceAction==="probe"&&req.method==="POST"){requireCapability(session,"condo.devices.read");if(device.kind==="alarm"&&deviceProfileById(device.profile_id)?.status==="catalog")fail(409,"ALARM_RECEPTOR_PENDING","A central está em homologação. IsecNet exige sessão com o receptor; testar a porta da central não valida a integração.");const reachable=await tcpOpen(await deviceAddress(session,device),Number(device.api_port)||80);const status=reachable?"online":"offline";await withTenant(session,client=>client.query("UPDATE ops.devices SET status=$1,updated_at=now() WHERE id=$2 AND tenant_id=$3 AND context_id=$4",[status,deviceId,session.tenantId,session.contextId]));send(res,200,{...device,status},correlationId);return true;}
-    if(deviceAction==="stream-preview"&&req.method==="POST"){requireCapability(session,"condo.devices.read");if(!["camera","nvr"].includes(device.kind))fail(422,"UNSUPPORTED_DEVICE","Prévia disponível apenas para câmeras e gravadores");let preview;try{preview=await startStreamPreview(device,{scope:session});}catch(error){log({level:"error",event:"stream_preview_failed",code:error?.code||"UNKNOWN",syscall:error?.syscall||null,path:error?.path||null});throw error;}await withTenant(session,client=>audit(client,session,"device.stream_preview","Device",deviceId,correlationId,{expiresAt:preview.expiresAt}));send(res,201,preview,correlationId);return true;}
-    if(deviceAction==="stream-test"&&req.method==="POST"){requireCapability(session,"condo.devices.read");if(!["camera","nvr"].includes(device.kind))fail(422,"UNSUPPORTED_DEVICE","Teste de streaming disponível apenas para câmeras e gravadores");const port=Number(device.api_port)||554;const stream=await rtspProbe(await deviceAddress(session,device),port);const status=stream.reachable?"online":"offline";await withTenant(session,client=>client.query("UPDATE ops.devices SET status=$1,updated_at=now() WHERE id=$2 AND tenant_id=$3 AND context_id=$4",[status,deviceId,session.tenantId,session.contextId]));send(res,200,{ok:true,stream:{...stream,port},device:{...device,status}},correlationId);return true;}
+    if(deviceAction==="stream-preview"&&req.method==="POST"){requireCapability(session,"condo.cameras.read");if(!["camera","nvr"].includes(device.kind))fail(422,"UNSUPPORTED_DEVICE","Prévia disponível apenas para câmeras e gravadores");let preview;try{preview=await startStreamPreview(device,{scope:session});}catch(error){log({level:"error",event:"stream_preview_failed",code:error?.code||"UNKNOWN",syscall:error?.syscall||null,path:error?.path||null});throw error;}await withTenant(session,client=>audit(client,session,"device.stream_preview","Device",deviceId,correlationId,{expiresAt:preview.expiresAt}));send(res,201,preview,correlationId);return true;}
+    if(deviceAction==="stream-test"&&req.method==="POST"){requireCapability(session,"condo.cameras.read");if(!["camera","nvr"].includes(device.kind))fail(422,"UNSUPPORTED_DEVICE","Teste de streaming disponível apenas para câmeras e gravadores");const port=Number(device.api_port)||554;const stream=await rtspProbe(await deviceAddress(session,device),port);const status=stream.reachable?"online":"offline";await withTenant(session,client=>client.query("UPDATE ops.devices SET status=$1,updated_at=now() WHERE id=$2 AND tenant_id=$3 AND context_id=$4",[status,deviceId,session.tenantId,session.contextId]));send(res,200,{ok:true,stream:{...stream,port},device:{...device,status}},correlationId);return true;}
     if(!deviceAction&&req.method==="PATCH"){requireCapability(session,"condo.devices.write");const body=await readJson(req);const name=text(body.name,"name",120);const vendor=text(body.vendor,"vendor",60,false);const protocol=text(body.integrationProtocol,"integrationProtocol",80,false);const scheme=text(body.apiScheme,"apiScheme",8,false);if(scheme&&!(['http','https','rtsp'].includes(scheme)||(scheme==='tcp'&&((device.kind==='alarm'&&device.integration_protocol==='intelbras-isecnet')||device.integration_protocol==='intelbras-mip1000'))))fail(400,"VALIDATION_ERROR","Protocolo de acesso inválido");const port=body.apiPort===null||body.apiPort===undefined?null:Number(body.apiPort);if(port!==null&&(!Number.isInteger(port)||port<1||port>65535))fail(400,"VALIDATION_ERROR","Porta inválida");const streamChannel=body.streamChannel==null?null:Number(body.streamChannel);if(streamChannel!==null&&(!Number.isInteger(streamChannel)||streamChannel<1||streamChannel>128||device.kind!=='nvr'))fail(400,'VALIDATION_ERROR','Canal de gravador inválido.');const updated=await withTenant(session,async client=>{const result=await client.query("UPDATE ops.devices SET name=$1,vendor=$2,integration_protocol=$3,api_scheme=$4,api_port=$5,stream_channel=COALESCE($9,stream_channel),updated_at=now() WHERE id=$6 AND tenant_id=$7 AND context_id=$8 RETURNING id,name,kind,status,ip_address,vendor,device_model,profile_id,integration_protocol,api_scheme,api_port,stream_channel",[name,vendor,protocol,scheme,port,deviceId,session.tenantId,session.contextId,streamChannel]);await audit(client,session,"device.updated","Device",deviceId,correlationId,{name,vendor,protocol,scheme,port});return result.rows[0];});send(res,200,updated,correlationId);return true;}
     if(!deviceAction&&req.method==="DELETE"){requireCapability(session,"condo.devices.write");sameOrigin(req);await removeDevice(session,deviceId,correlationId);send(res,204,{},correlationId);return true;}
     fail(405,"METHOD_NOT_ALLOWED","Método não permitido");
@@ -788,7 +820,7 @@ async function condominiumOnboarding(req,res,url,session,correlationId) {
   const match=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})(?:\/(discover|devices))?$/i);if(!match)return false;if(!safeUuid(match[1]))fail(400,"VALIDATION_ERROR","Condomínio inválido");const condominiumId=match[1];const action=match[2];
   const condoResult=await withTenant(session,(client)=>client.query("SELECT * FROM ops.condominiums WHERE id=$1 AND tenant_id=$2 AND context_id=$3",[condominiumId,session.tenantId,session.contextId]));const condo=condoResult.rows[0];if(!condo)fail(404,"NOT_FOUND","Condomínio não encontrado");
   if(!action&&req.method==="GET"){send(res,200,condo,correlationId);return true;}
-  if(action==="devices"&&req.method==="GET"){requireCapability(session,"condo.devices.read");await enabledModules(session,"condo.devices");const rows=await withTenant(session,(client)=>client.query("SELECT d.id,d.name,d.kind,CASE WHEN m.checked_at>now()-interval '90 seconds' THEN d.status ELSE 'warning' END AS status,d.ip_address,d.vendor,d.device_model,d.profile_id,d.integration_protocol,d.api_scheme,d.api_port,d.stream_channel,d.created_at,m.checked_at AS monitor_checked_at,m.result AS monitor_result FROM ops.devices d LEFT JOIN ops.device_monitor_state m ON m.device_id=d.id AND m.tenant_id=d.tenant_id AND m.context_id=d.context_id WHERE d.tenant_id=$1 AND d.context_id=$2 AND d.condominium_id=$3 ORDER BY d.created_at DESC",[session.tenantId,session.contextId,condominiumId]));const items=await withTenant(session,async client=>{const result=[];for(const device of rows.rows)result.push({...device,profile_status:device.profile_id?deviceProfileById(device.profile_id)?.status||null:null,connection_address:await resolveDeviceAddress(client,session,device.id)});return result;});send(res,200,{items},correlationId);return true;}
+  if(action==="devices"&&req.method==="GET"){requireCapability(session,"condo.devices.read");await enabledModules(session,"condo.devices");const rows=await withTenant(session,(client)=>client.query("SELECT d.id,d.name,d.kind,CASE WHEN m.checked_at>now()-interval '90 seconds' THEN d.status ELSE 'warning' END AS status,d.ip_address,d.vendor,d.device_model,d.profile_id,d.integration_protocol,d.api_scheme,d.api_port,d.stream_channel,core.recorder_channel_label(d.id) AS recorder_channel,d.created_at,m.checked_at AS monitor_checked_at,m.result AS monitor_result FROM ops.devices d LEFT JOIN ops.device_monitor_state m ON m.device_id=d.id AND m.tenant_id=d.tenant_id AND m.context_id=d.context_id WHERE d.tenant_id=$1 AND d.context_id=$2 AND d.condominium_id=$3 ORDER BY d.created_at DESC",[session.tenantId,session.contextId,condominiumId]));const items=await withTenant(session,async client=>{const result=[];for(const device of rows.rows)result.push({...device,profile_status:device.profile_id?deviceProfileById(device.profile_id)?.status||null:null,connection_address:await resolveDeviceAddress(client,session,device.id)});return result;});send(res,200,{items},correlationId);return true;}
   if(action==="discover"&&req.method==="POST"){
     requireCapability(session,"condo.network.write");await enabledModules(session,"condo.network","condo.devices");const scanKey=`${session.tenantId}:${session.contextId}:${condominiumId}`;if(activeDiscoveryScans.has(scanKey))fail(409,"DISCOVERY_IN_PROGRESS","Já existe uma varredura em andamento neste espaço.");activeDiscoveryScans.add(scanKey);try{const tunnelResult=await withTenant(session,(client)=>client.query("SELECT * FROM ops.network_tunnels WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND peer_public_key IS NOT NULL ORDER BY created_at DESC LIMIT 1",[session.tenantId,session.contextId,condominiumId]));const tunnel=tunnelResult.rows[0];if(!tunnel)fail(409,"TUNNEL_REQUIRED","Adicione e ative a MikroTik deste condomínio antes da varredura");wizardNetwork(tunnel);const routes=JSON.parse((await ip(["-j","route","get",transportAddress(tunnel,tunnel.router_ip)])).stdout);if(routes[0]?.dev!==wireguardProfile().interfaceName)fail(409,"DISCOVERY_ROUTE_INVALID","A rede do condomínio não está roteada pelo túnel esperado");const runtime=peerRuntime((await wg(["show",wireguardProfile().interfaceName,"dump"])).stdout,tunnel.peer_public_key);if(!runtime.connected)fail(409,"TUNNEL_NOT_CONNECTED","O WireGuard precisa apresentar handshake recente antes da varredura");const discovered=await discoverSubnet(tunnel.remote_subnet,tunnel.router_ip,tunnel);const registered=await withTenant(session,(client)=>client.query("SELECT ip_address FROM ops.devices WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3",[session.tenantId,session.contextId,condominiumId]));const known=new Set(registered.rows.map((row)=>row.ip_address));const items=discovered.filter((item)=>!known.has(item.ipAddress));await withTenant(session,(client)=>audit(client,session,"network.discovery.completed","Condominium",condominiumId,correlationId,{count:items.length,subnet:tunnel.remote_subnet}));send(res,200,{condominiumId,subnet:tunnel.remote_subnet,count:items.length,items},correlationId);return true;}finally{activeDiscoveryScans.delete(scanKey);}
   }
@@ -963,7 +995,7 @@ async function personOpeningPermissionsHandler(req,res,url,session,correlationId
  });
  send(res,200,{items},correlationId);return true;
 }
-async function peopleHandler(req,res,url,session,correlationId){const match=url.pathname.match(/^\/v1\/people(?:\/([0-9a-f-]{36}))?$/);if(!match)return false;requireCapability(session,req.method==='GET'?'people.read':'people.write');if(req.method==='GET'){send(res,200,{items:await listPeople(session)},correlationId);return true;}if(req.method==='DELETE'&&match[1]){await deletePerson(req,res,session,match[1],correlationId);return true;}if(!['POST','PATCH'].includes(req.method))fail(405,'METHOD_NOT_ALLOWED','M�todo n�o permitido');if(!safeIdempotencyKey(req.headers['idempotency-key']))fail(400,'IDEMPOTENCY_KEY_REQUIRED','Idempotency-Key v�lido � obrigat�rio');const body=await readJson(req);const profile=personProfileInput(body.profile);if(profile){sameOrigin(req);if(!['owner','admin'].includes(session.role)||session.user.contextKind!=='organization')fail(403,'PERSON_PROFILE_DENIED','Somente o gestor pode configurar vínculos.');}const name=text(body.name,'Nome',120);const email=text(body.email,'E-mail',254,false)?.toLowerCase()||null;if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'VALIDATION_ERROR','E-mail inv�lido');const contact=text(body.contact,'Contato',80,false);const cpf=normalizeCpf(body.cpf);const deviceIds=facialDeviceIds(body.deviceIds||[]);if(profile&&profile.kind!=='resident'&&deviceIds.length)fail(409,'TEMPORARY_FACIAL_NOT_HOMOLOGATED','Salve o período sem selecionar faciais: validade local temporária ainda não homologada neste equipamento.');if(profile&&!email)fail(400,'PERSON_EMAIL_REQUIRED','Informe o e-mail para criar o acesso ao portal.');const id=match[1]||randomUUID();const outcome=await withTenant(session,client=>idempotent(client,req,session,match[1]?'person.profile.update':'person.profile.create',{id:match[1]||null,name,email,contact,cpf,deviceIds,profile,photoFingerprint:body.photoBase64?tokenHash(body.photoBase64):null},async()=>{if(match[1]){const exists=await client.query('SELECT id,photo_ref,external_reference,valid_until FROM ops.people WHERE id=$1 AND tenant_id=$2 AND context_id=$3 FOR UPDATE',[id,session.tenantId,session.contextId]);if(!exists.rowCount)fail(404,'NOT_FOUND','Pessoa n�o encontrada');if(deviceIds.length&&(profile?profile.validUntil:exists.rows[0].valid_until))fail(409,'TEMPORARY_FACIAL_NOT_HOMOLOGATED','Validade facial temporária ainda não homologada.');let photoRef=exists.rows[0].photo_ref;if(body.photoBase64){if(photoRef)await unlink(path.join(process.env.PERSON_PHOTO_DIR||'/opt/noduos/shared/person-photos',id+'.jpg')).catch(()=>{});photoRef=await storePersonPhoto(id,body.photoBase64);}await client.query('UPDATE ops.people SET name=$1,email=$2,contact=$3,cpf=$4,photo_ref=$5 WHERE id=$6 AND tenant_id=$7 AND context_id=$8',[name,email,contact,cpf,photoRef,id,session.tenantId,session.contextId]);await client.query('UPDATE ops.person_device_access SET desired_enabled=false,sync_status=\'pending\',updated_at=now() WHERE person_id=$1 AND tenant_id=$2 AND context_id=$3 AND device_id<>ALL($4::uuid[]) AND sync_status<>\'removed\'',[id,session.tenantId,session.contextId,deviceIds]);}else{const photoRef=await storePersonPhoto(id,body.photoBase64);await client.query('INSERT INTO ops.people(id,tenant_id,context_id,name,email,status,contact,cpf,photo_ref,external_reference) VALUES($1,$2,$3,$4,$5,\'active\',$6,$7,$8,$9)',[id,session.tenantId,session.contextId,name,email,contact,cpf,photoRef,personExternalReference()]);}if(deviceIds.length){const devices=await client.query('SELECT id FROM ops.devices WHERE tenant_id=$1 AND context_id=$2 AND id=ANY($3::uuid[]) AND kind=\'facial\'',[session.tenantId,session.contextId,deviceIds]);if(devices.rowCount!==deviceIds.length)fail(400,'VALIDATION_ERROR','Um dos dispositivos escolhidos n�o � um facial deste espa�o');const person=await client.query('SELECT external_reference FROM ops.people WHERE id=$1',[id]);for(const deviceId of deviceIds)await client.query('INSERT INTO ops.person_device_access(id,tenant_id,context_id,person_id,device_id,external_person_id,sync_status) VALUES($1,$2,$3,$4,$5,$6,\'pending\') ON CONFLICT(tenant_id,context_id,person_id,device_id) DO UPDATE SET desired_enabled=true,sync_status=\'pending\',updated_at=now()',[randomUUID(),session.tenantId,session.contextId,id,deviceId,person.rows[0].external_reference]);}await savePersonProfile(client,session,id,profile);const portalAccount=profile?await provisionPersonPortal(client,session,id,hashPassword,correlationId):null;await audit(client,session,match[1]?'person.profile.updated':'person.profile.created','Person',id,correlationId,{facialCount:deviceIds.length,hasPhoto:Boolean(body.photoBase64)});return {status:match[1]?200:201,body:{id,portalAccount}};}));const actualId=outcome.body.id;const account=outcome.body.portalAccount;const {sealedPassword,...safeAccount}=account||{};const password=sealedPassword?openPersonPassword(session,actualId,sealedPassword):null;if(!outcome.replayed)await syncPersonAccess(session,actualId);send(res,outcome.status,{id:actualId,portalAccount:account?{...safeAccount,password,receiptExpired:Boolean(sealedPassword&&!password)}:null,items:await listPeople(session)},correlationId,outcome.replayed?{'idempotency-replayed':'true'}:{});return true;}
+async function peopleHandler(req,res,url,session,correlationId){const match=url.pathname.match(/^\/v1\/people(?:\/([0-9a-f-]{36}))?$/);if(!match)return false;requireCapability(session,req.method==='GET'?'people.read':'people.write');if(req.method==='GET'){send(res,200,{items:await listPeople(session)},correlationId);return true;}if(req.method==='DELETE'&&match[1]){await deletePerson(req,res,session,match[1],correlationId);return true;}if(!['POST','PATCH'].includes(req.method))fail(405,'METHOD_NOT_ALLOWED','M�todo n�o permitido');if(!safeIdempotencyKey(req.headers['idempotency-key']))fail(400,'IDEMPOTENCY_KEY_REQUIRED','Idempotency-Key v�lido � obrigat�rio');const body=await readJson(req);const profile=personProfileInput(body.profile);if(profile){sameOrigin(req);if(!['owner','admin'].includes(session.role)||session.user.contextKind!=='organization')fail(403,'PERSON_PROFILE_DENIED','Somente o gestor pode configurar vínculos.');}const name=text(body.name,'Nome',120);const email=text(body.email,'E-mail',254,false)?.toLowerCase()||null;if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'VALIDATION_ERROR','E-mail inv�lido');const contact=text(body.contact,'Contato',80,false);const cpf=normalizeCpf(body.cpf);const deviceIds=facialDeviceIds(body.deviceIds||[]);if(profile?.kind==='dvr_client'&&deviceIds.length)fail(400,'VALIDATION_ERROR','Cliente DVR/NVR não recebe acesso facial.');if(profile&&!email)fail(400,'PERSON_EMAIL_REQUIRED','Informe o e-mail para criar o acesso ao portal.');const id=match[1]||randomUUID();const outcome=await withTenant(session,client=>idempotent(client,req,session,match[1]?'person.profile.update':'person.profile.create',{id:match[1]||null,name,email,contact,cpf,deviceIds,profile,photoFingerprint:body.photoBase64?tokenHash(body.photoBase64):null},async()=>{if(match[1]){const exists=await client.query('SELECT id,photo_ref,external_reference,valid_until FROM ops.people WHERE id=$1 AND tenant_id=$2 AND context_id=$3 FOR UPDATE',[id,session.tenantId,session.contextId]);if(!exists.rowCount)fail(404,'NOT_FOUND','Pessoa n�o encontrada');let photoRef=exists.rows[0].photo_ref;if(body.photoBase64){if(photoRef)await unlink(path.join(process.env.PERSON_PHOTO_DIR||'/opt/noduos/shared/person-photos',id+'.jpg')).catch(()=>{});photoRef=await storePersonPhoto(id,body.photoBase64);}await client.query('UPDATE ops.people SET name=$1,email=$2,contact=$3,cpf=$4,photo_ref=$5 WHERE id=$6 AND tenant_id=$7 AND context_id=$8',[name,email,contact,cpf,photoRef,id,session.tenantId,session.contextId]);await client.query('UPDATE ops.person_device_access SET desired_enabled=false,sync_status=\'pending\',updated_at=now() WHERE person_id=$1 AND tenant_id=$2 AND context_id=$3 AND device_id<>ALL($4::uuid[]) AND sync_status<>\'removed\'',[id,session.tenantId,session.contextId,deviceIds]);}else{const photoRef=await storePersonPhoto(id,body.photoBase64);await client.query('INSERT INTO ops.people(id,tenant_id,context_id,name,email,status,contact,cpf,photo_ref,external_reference) VALUES($1,$2,$3,$4,$5,\'active\',$6,$7,$8,$9)',[id,session.tenantId,session.contextId,name,email,contact,cpf,photoRef,personExternalReference()]);}if(deviceIds.length){const devices=await client.query('SELECT id FROM ops.devices WHERE tenant_id=$1 AND context_id=$2 AND id=ANY($3::uuid[]) AND kind=\'facial\'',[session.tenantId,session.contextId,deviceIds]);if(devices.rowCount!==deviceIds.length)fail(400,'VALIDATION_ERROR','Um dos dispositivos escolhidos n�o � um facial deste espa�o');const person=await client.query('SELECT external_reference FROM ops.people WHERE id=$1',[id]);for(const deviceId of deviceIds)await client.query('INSERT INTO ops.person_device_access(id,tenant_id,context_id,person_id,device_id,external_person_id,sync_status) VALUES($1,$2,$3,$4,$5,$6,\'pending\') ON CONFLICT(tenant_id,context_id,person_id,device_id) DO UPDATE SET desired_enabled=true,sync_status=\'pending\',updated_at=now()',[randomUUID(),session.tenantId,session.contextId,id,deviceId,person.rows[0].external_reference]);}await savePersonProfile(client,session,id,profile);const portalAccount=profile?await provisionPersonPortal(client,session,id,hashPassword,correlationId):null;await audit(client,session,match[1]?'person.profile.updated':'person.profile.created','Person',id,correlationId,{facialCount:deviceIds.length,hasPhoto:Boolean(body.photoBase64)});return {status:match[1]?200:201,body:{id,portalAccount}};}));const actualId=outcome.body.id;const account=outcome.body.portalAccount;const {sealedPassword,...safeAccount}=account||{};const password=sealedPassword?openPersonPassword(session,actualId,sealedPassword):null;if(!outcome.replayed)await syncPersonAccess(session,actualId);send(res,outcome.status,{id:actualId,portalAccount:account?{...safeAccount,password,receiptExpired:Boolean(sealedPassword&&!password)}:null,items:await listPeople(session)},correlationId,outcome.replayed?{'idempotency-replayed':'true'}:{});return true;}
 async function facialDevicesHandler(req,res,session,correlationId){
   if(req.method!=='GET')return false;
   requireCapability(session,'people.read');
@@ -997,8 +1029,13 @@ async function prepareIntelbrasFace(input){
  }
  throw new Error('Nao foi possivel reduzir a foto para 100 KB.');
 }
+function hikvisionTime(iso){
+ const d=new Date(iso);if(Number.isNaN(d.getTime()))return null;
+ const p2=(n)=>String(n).padStart(2,'0');
+ return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+}
 async function syncPersonAccess(session,personId,deviceId=null){
- const rows=await withTenant(session,c=>c.query("SELECT a.id,a.device_id,a.external_person_id,a.sync_status,a.desired_enabled,p.name,p.photo_ref,p.valid_until,d.id AS did,d.ip_address,d.api_scheme,d.api_port,d.integration_protocol,d.profile_id,a.intelbras_owner_verified FROM ops.person_device_access a JOIN ops.people p ON p.id=a.person_id JOIN ops.devices d ON d.id=a.device_id WHERE a.tenant_id=$1 AND a.context_id=$2 AND a.person_id=$3 AND ($4::uuid IS NULL OR a.device_id=$4)",[session.tenantId,session.contextId,personId,deviceId]));
+ const rows=await withTenant(session,c=>c.query("SELECT a.id,a.device_id,a.external_person_id,a.sync_status,a.desired_enabled,p.name,p.photo_ref,p.valid_from,p.valid_until,d.id AS did,d.ip_address,d.api_scheme,d.api_port,d.integration_protocol,d.profile_id,a.intelbras_owner_verified FROM ops.person_device_access a JOIN ops.people p ON p.id=a.person_id JOIN ops.devices d ON d.id=a.device_id WHERE a.tenant_id=$1 AND a.context_id=$2 AND a.person_id=$3 AND ($4::uuid IS NULL OR a.device_id=$4)",[session.tenantId,session.contextId,personId,deviceId]));
  for(const row of rows.rows){let stage='Conexao';try{
  if(row.integration_protocol==='intelbras-biot-cgi'){
   if(!deviceProfileById(row.profile_id)?.features?.includes('people'))throw new Error('Este modelo nao possui cadastro facial habilitado no perfil.');
@@ -1017,8 +1054,10 @@ async function syncPersonAccess(session,personId,deviceId=null){
  if(await findFacialPerson(row))throw new Error('Remocao ainda nao confirmada; tente novamente.');
  await withTenant(session,c=>c.query("UPDATE ops.person_device_access SET sync_status='removed',sync_message='Remocao confirmada no facial',synced_at=now(),updated_at=now() WHERE id=$1",[row.id]));continue;
  }
- stage='Cadastro';if(row.valid_until)throw new Error('Validade temporaria local ainda nao homologada; credencial nao enviada.');if(!row.photo_ref)throw new Error('Adicione uma foto antes de liberar o facial.');
- await hikvisionRequest(row,['-X','PUT','-H','Content-Type: application/json','--data',JSON.stringify({UserInfo:{employeeNo:row.external_person_id,name:row.name,userType:'normal',Valid:{enable:true,beginTime:'2020-01-01T00:00:00',endTime:'2037-12-31T23:59:59',timeType:'local'},doorRight:'1',RightPlan:[{doorNo:1,planTemplateNo:'1'}]}}),'__BASE__/ISAPI/AccessControl/UserInfo/SetUp?format=json']);
+ stage='Cadastro';if(!row.photo_ref)throw new Error('Adicione uma foto antes de liberar o facial.');
+ const validBegin=row.valid_from?hikvisionTime(row.valid_from):'2020-01-01T00:00:00';
+ const validEnd=row.valid_until?hikvisionTime(row.valid_until):'2037-12-31T23:59:59';
+ await hikvisionRequest(row,['-X','PUT','-H','Content-Type: application/json','--data',JSON.stringify({UserInfo:{employeeNo:row.external_person_id,name:row.name,userType:'normal',Valid:{enable:true,beginTime:validBegin,endTime:validEnd,timeType:'local'},doorRight:'1',RightPlan:[{doorNo:1,planTemplateNo:'1'}]}}),'__BASE__/ISAPI/AccessControl/UserInfo/SetUp?format=json']);
  stage='Foto';const photo=path.join(process.env.PERSON_PHOTO_DIR||'/opt/noduos/shared/person-photos',personId+'.jpg');
  await hikvisionRequest(row,['-X','PUT','-F','FaceDataRecord='+JSON.stringify({faceLibType:'blackFD',FDID:'1',FPID:row.external_person_id})+';type=application/json','-F','FaceImage=@'+photo+';type=image/jpeg','__BASE__/ISAPI/Intelligent/FDLib/FDSetUp?format=json']);
  stage='Confirmacao';const found=await findFacialPerson(row);
@@ -1074,7 +1113,7 @@ async function evaluateLprAccessAutomations(session,event,correlationId){
  const automations=await withTenant(session,c=>c.query(`SELECT a.id,a.name,a.status,a.min_confidence,a.cooldown_seconds,a.profile_kinds,a.access_point_id,p.name AS point_name,p.status AS point_status,p.opening_enabled,p.camera_device_id,p.door_number,p.mip_device_address,p.device_id,d.profile_id,d.integration_protocol,d.api_scheme,d.api_port,d.ip_address FROM community.video_access_automations a JOIN community.access_points p ON p.id=a.access_point_id AND p.tenant_id=a.tenant_id AND p.context_id=a.context_id JOIN ops.devices d ON d.id=p.device_id AND d.tenant_id=p.tenant_id AND d.context_id=p.context_id WHERE a.tenant_id=$1 AND a.context_id=$2 AND a.condominium_id=$3 AND a.camera_device_id=$4 AND a.status IN ('test','active') ORDER BY a.created_at`,[session.tenantId,session.contextId,session.condominiumId,event.deviceId]));
  for(const a of automations.rows){
   const profile=deviceProfileById(a.profile_id);let state='unmatched',vehicleId=null,detail='Placa não vinculada a veículo autorizado nesta passagem.';
-  const vehicle=await withTenant(session,c=>c.query(`SELECT v.id,v.person_id,v.location_id,v.label FROM community.registered_vehicles v JOIN ops.people resident ON resident.id=v.person_id AND resident.tenant_id=v.tenant_id AND resident.context_id=v.context_id AND resident.status='active' AND (cardinality($5::text[])=0 OR resident.person_kind=ANY($5::text[])) JOIN community.assignments assignment ON assignment.person_id=v.person_id AND assignment.location_id=v.location_id AND assignment.tenant_id=v.tenant_id AND assignment.context_id=v.context_id AND assignment.status='active' AND assignment.valid_from<=now() AND (assignment.valid_until IS NULL OR assignment.valid_until>now()) WHERE v.tenant_id=$1 AND v.context_id=$2 AND v.condominium_id=$3 AND v.plate=$4 AND v.enabled LIMIT 1`,[session.tenantId,session.contextId,session.condominiumId,event.plate,a.profile_kinds||[]]));
+  const vehicle=await withTenant(session,c=>c.query(`SELECT v.id,v.person_id,v.location_id,v.label FROM community.registered_vehicles v JOIN ops.people resident ON resident.id=v.person_id AND resident.tenant_id=v.tenant_id AND resident.context_id=v.context_id AND resident.status='active' AND (cardinality($5::text[])=0 OR resident.person_kind=ANY($5::text[])) JOIN community.assignments assignment ON assignment.person_id=v.person_id AND assignment.location_id=v.location_id AND assignment.tenant_id=v.tenant_id AND assignment.context_id=v.context_id AND assignment.status='active' AND assignment.valid_from<=now() AND (assignment.valid_until IS NULL OR assignment.valid_until>now()) WHERE v.tenant_id=$1 AND v.context_id=$2 AND v.condominium_id=$3 AND upper(regexp_replace(v.plate,'[^A-Z0-9]','','g'))=$4 AND v.enabled LIMIT 1`,[session.tenantId,session.contextId,session.condominiumId,event.plate,a.profile_kinds||[]]));
   if(Number(event.confidence)<Number(a.min_confidence)){state='low_confidence';detail='Confiança abaixo do limite definido.';}
   else if(vehicle.rowCount){vehicleId=vehicle.rows[0].id;state=a.status==='test'?'test_match':'authorized';detail=a.status==='test'?'Correspondência encontrada; modo de teste não aciona.':'Veículo autorizado para a unidade e passagem.';}
   const prepared=await withTenant(session,async c=>{
@@ -1086,7 +1125,7 @@ async function evaluateLprAccessAutomations(session,event,correlationId){
    return inserted.rows[0]?.id||null;
   });
   if(!prepared||state!=='authorized')continue;
-  const authorization=await withTenant(session,c=>c.query(`SELECT 1 FROM community.video_access_automations a JOIN community.access_points p ON p.id=a.access_point_id AND p.tenant_id=a.tenant_id AND p.context_id=a.context_id JOIN ops.video_lpr_selection lpr ON lpr.tenant_id=a.tenant_id AND lpr.context_id=a.context_id AND lpr.condominium_id=a.condominium_id AND lpr.device_id=a.camera_device_id AND lpr.selected JOIN community.registered_vehicles v ON v.tenant_id=a.tenant_id AND v.context_id=a.context_id AND v.condominium_id=a.condominium_id AND v.id=$4 AND v.enabled AND v.plate=$5 JOIN ops.people resident ON resident.id=v.person_id AND resident.tenant_id=v.tenant_id AND resident.context_id=v.context_id AND resident.status='active' AND (coalesce(cardinality(a.profile_kinds),0)=0 OR resident.person_kind=ANY(a.profile_kinds)) JOIN community.assignments assignment ON assignment.tenant_id=v.tenant_id AND assignment.context_id=v.context_id AND assignment.person_id=v.person_id AND assignment.location_id=v.location_id AND assignment.status='active' AND assignment.valid_from<=now() AND (assignment.valid_until IS NULL OR assignment.valid_until>now()) WHERE a.id=$1 AND a.tenant_id=$2 AND a.context_id=$3 AND a.status='active' AND p.status='active' AND p.opening_enabled AND p.device_id=$6`,[a.id,session.tenantId,session.contextId,vehicleId,event.plate,a.device_id]));
+  const authorization=await withTenant(session,c=>c.query(`SELECT 1 FROM community.video_access_automations a JOIN community.access_points p ON p.id=a.access_point_id AND p.tenant_id=a.tenant_id AND p.context_id=a.context_id JOIN ops.video_lpr_selection lpr ON lpr.tenant_id=a.tenant_id AND lpr.context_id=a.context_id AND lpr.condominium_id=a.condominium_id AND lpr.device_id=a.camera_device_id AND lpr.selected JOIN community.registered_vehicles v ON v.tenant_id=a.tenant_id AND v.context_id=a.context_id AND v.condominium_id=a.condominium_id AND v.id=$4 AND v.enabled AND upper(regexp_replace(v.plate,'[^A-Z0-9]','','g'))=$5 JOIN ops.people resident ON resident.id=v.person_id AND resident.tenant_id=v.tenant_id AND resident.context_id=v.context_id AND resident.status='active' AND (coalesce(cardinality(a.profile_kinds),0)=0 OR resident.person_kind=ANY(a.profile_kinds)) JOIN community.assignments assignment ON assignment.tenant_id=v.tenant_id AND assignment.context_id=v.context_id AND assignment.person_id=v.person_id AND assignment.location_id=v.location_id AND assignment.status='active' AND assignment.valid_from<=now() AND (assignment.valid_until IS NULL OR assignment.valid_until>now()) WHERE a.id=$1 AND a.tenant_id=$2 AND a.context_id=$3 AND a.status='active' AND p.status='active' AND p.opening_enabled AND p.device_id=$6`,[a.id,session.tenantId,session.contextId,vehicleId,event.plate,a.device_id]));
   if(a.status!=='active'||a.point_status!=='active'||!a.opening_enabled||profile?.status!=='ready'||!profile.features?.includes('door-control')||!authorization.rowCount){await withTenant(session,c=>c.query(`UPDATE community.video_access_automation_runs SET state='failed',detail='Passagem, permissão ou equipamento indisponível; acionamento bloqueado.',updated_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3`,[prepared,session.tenantId,session.contextId]));continue;}
   let outcome=await hikvisionRemoteOpen(a,session),attempts=1;if(outcome==='rejected'){outcome=await hikvisionRemoteOpen(a,session);attempts=2;}
   await withTenant(session,async c=>{await c.query(`UPDATE community.video_access_automation_runs SET state=$1,attempt_count=$2,detail=$3,updated_at=now() WHERE id=$4 AND tenant_id=$5 AND context_id=$6`,[outcome,attempts,outcome==='accepted'?'Comando aceito pelo equipamento; abertura física não confirmada.':outcome==='rejected'?'Equipamento rejeitou duas tentativas.':'Resposta incerta; não houve nova tentativa.',prepared,session.tenantId,session.contextId]);await audit(c,session,'video.access_automation.result','VideoAccessAutomation',a.id,correlationId,{runId:prepared,plate:event.plate,state:outcome,attempts,pointId:a.access_point_id,controllerDeviceId:a.device_id,output:a.door_number,vehicleId});});
@@ -1131,7 +1170,7 @@ async function portalOpeningHandler(req,res,url,session,correlationId){
   await c.query('SELECT id FROM community.access_points WHERE id=$1 AND tenant_id=$2 AND context_id=$3 FOR UPDATE',[pointId,session.tenantId,session.contextId]);
   const previous=(await c.query('SELECT id,state FROM community.remote_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND user_id=$3 AND idempotency_key=$4',[session.tenantId,session.contextId,session.userId,key])).rows[0];
   if(previous)return {id:previous.id,state:previous.state,replayed:true};
-  const recent=(await c.query("SELECT id FROM community.remote_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3 AND created_at>now()-interval '8 seconds' ORDER BY created_at DESC LIMIT 1",[session.tenantId,session.contextId,pointId])).rows[0];
+  const recent=(await c.query("SELECT id FROM community.remote_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3 AND created_at>now()-interval '2 seconds' ORDER BY created_at DESC LIMIT 1",[session.tenantId,session.contextId,pointId])).rows[0];
   if(recent)fail(429,'OPENING_COOLDOWN','Aguarde antes de solicitar outra abertura.');
   const id=randomUUID();
   await c.query("INSERT INTO community.remote_open_attempts(id,tenant_id,context_id,user_id,person_id,access_point_id,idempotency_key,state,correlation_id) VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8)",[id,session.tenantId,session.contextId,session.userId,point.personId,pointId,key,correlationId]);
@@ -1151,6 +1190,8 @@ async function portalOpeningHandler(req,res,url,session,correlationId){
 
 async function managerCameraRows(session){
  return withTenant(session,async c=>{
+  const habilitada=(await c.query("SELECT 1 FROM core.effective_modules() WHERE module_id='condo.cameras'")).rows.length>0;
+  if(!habilitada)return {availableCameras:[],cameras:[]};
   const devices=(await c.query("SELECT d.id,d.name,d.kind,CASE WHEN m.checked_at>now()-interval '90 seconds' THEN d.status ELSE 'warning' END AS status FROM ops.devices d LEFT JOIN ops.device_monitor_state m ON m.device_id=d.id AND m.tenant_id=d.tenant_id AND m.context_id=d.context_id WHERE d.tenant_id=$1 AND d.context_id=$2 AND d.kind IN ('camera','nvr') ORDER BY d.name,d.id LIMIT 100",[session.tenantId,session.contextId])).rows;
   const slots=(await c.query('SELECT slot,device_id FROM ops.manager_camera_slots WHERE tenant_id=$1 AND context_id=$2 ORDER BY slot',[session.tenantId,session.contextId])).rows;
   const chosen=slots.length?Array.from({length:8},(_,i)=>slots.find(row=>row.slot===i+1)?.device_id||null):Array.from({length:8},(_,i)=>devices[i]?.id||null);
@@ -1233,12 +1274,12 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
  const pathName=url.pathname;
  if(pathName==='/v1/manager/local-camera-agents'){
   if(req.method==='GET'){
-   requireCapability(session,'condo.devices.write');
+   requireCapability(session,'condo.cameras.write');
    const agents=await withTenant(session,c=>c.query('SELECT id,label,condominium_id,created_at,last_seen_at,revoked_at FROM ops.local_camera_agents WHERE tenant_id=$1 AND context_id=$2 ORDER BY created_at DESC LIMIT 50',[session.tenantId,session.contextId]));
    send(res,200,{items:agents.rows},correlationId);return true;
   }
   if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
-  sameOrigin(req);requireCapability(session,'condo.devices.write');
+  sameOrigin(req);requireCapability(session,'condo.cameras.write');
   if(!['owner','admin'].includes(session.role))fail(403,'MANAGER_CONFIGURATION_ONLY','Somente o gestor pode conectar um computador.');
   rateLimit(`local-camera-agent-create:${session.contextId}`,5,60000);
   const body=await readJson(req),cameraId=body?.cameraId;
@@ -1255,7 +1296,7 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
  }
  const localAgentDelete=/^\/v1\/manager\/local-camera-agents\/([0-9a-f-]{36})$/i.exec(pathName);
  if(localAgentDelete){
-  if(req.method!=='DELETE')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);requireCapability(session,'condo.devices.write');
+  if(req.method!=='DELETE')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);requireCapability(session,'condo.cameras.write');
   if(!['owner','admin'].includes(session.role))fail(403,'MANAGER_CONFIGURATION_ONLY','Somente o gestor pode desconectar um computador.');
   await withTenant(session,async c=>{const r=await c.query('UPDATE ops.local_camera_agents SET revoked_at=COALESCE(revoked_at,now()) WHERE id=$1 AND tenant_id=$2 AND context_id=$3 RETURNING id',[localAgentDelete[1],session.tenantId,session.contextId]);if(!r.rowCount)fail(404,'NOT_FOUND','Computador não encontrado.');await audit(c,session,'local_camera_agent.revoked','LocalCameraAgent',localAgentDelete[1],correlationId,{});});
   send(res,200,{revoked:true},correlationId);return true;
@@ -1278,6 +1319,37 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
   if(!Number.isInteger(offset)||offset<0||offset>100000)fail(400,'VALIDATION_ERROR','Página inválida.');
   const rows=await withTenant(session,c=>c.query("SELECT e.device_id,e.occurred_at,coalesce(p.name,e.person_name) AS person_name,e.employee_no,e.major,e.minor,e.source,e.access_method,e.access_result,e.access_door,e.access_direction,e.reader_id,e.failure_code,e.device_user_id,d.name AS device_name FROM ops.manager_access_events e JOIN ops.devices d ON d.id=e.device_id AND d.tenant_id=e.tenant_id AND d.context_id=e.context_id LEFT JOIN ops.people p ON p.tenant_id=e.tenant_id AND p.context_id=e.context_id AND p.external_reference=e.employee_no WHERE e.tenant_id=$1 AND e.context_id=$2 AND (e.source='intelbras' OR e.minor IN (75,76,77,78)) ORDER BY e.occurred_at DESC,e.event_key DESC LIMIT 51 OFFSET $3",[session.tenantId,session.contextId,offset]));
   send(res,200,{items:await resolveManagerEventNames(session,rows.rows.slice(0,50)),nextOffset:rows.rows.length>50?offset+50:null},correlationId);return true;
+ }
+ if(pathName==='/v1/manager/activity-log'){
+  if(req.method!=='GET')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
+  const term=(url.searchParams.get('search')||'').trim();
+  const offset=Number(url.searchParams.get('offset')||0);
+  if(!Number.isInteger(offset)||offset<0||offset>100000)fail(400,'VALIDATION_ERROR','Página inválida.');
+  if(term.length>100)fail(400,'VALIDATION_ERROR','Busca muito longa.');
+  const like=term?`%${term.toLowerCase().replace(/[%_]/g,m=>'\\'+m)}%`:null;
+  const rows=await withTenant(session,c=>c.query(`
+    SELECT * FROM (
+      SELECT e.occurred_at AS at,'acesso' AS kind,coalesce(p.name,e.person_name,'Pessoa não identificada') AS person,NULL::text AS plate,coalesce(e.device_user_id,e.employee_no) AS tag,d.name AS device,
+        (CASE WHEN e.source='intelbras' THEN 'Facial' WHEN e.access_method=15 THEN 'Facial' WHEN e.access_method=1 THEN 'Cartão' WHEN e.access_method=0 THEN 'Senha' WHEN e.access_method=6 THEN 'Digital' ELSE 'Método '||coalesce(e.access_method::text,'não informado') END) AS method,
+        coalesce(e.access_result,'não informado') AS result
+      FROM ops.manager_access_events e JOIN ops.devices d ON d.id=e.device_id AND d.tenant_id=e.tenant_id AND d.context_id=e.context_id
+      LEFT JOIN ops.people p ON p.tenant_id=e.tenant_id AND p.context_id=e.context_id AND p.external_reference=e.employee_no
+      WHERE e.tenant_id=$1 AND e.context_id=$2 AND (e.source='intelbras' OR e.minor IN (75,76,77,78))
+      UNION ALL
+      SELECT e.occurred_at,'acesso',e.payload->>'person',NULL::text,e.payload->>'userId',d.name,
+        (e.payload->>'method')||' · '||(e.payload->>'action'),e.payload->>'result'
+      FROM ops.mip_access_events e JOIN ops.devices d ON d.id=e.device_id AND d.tenant_id=e.tenant_id AND d.context_id=e.context_id
+      WHERE e.tenant_id=$1 AND e.context_id=$2
+      UNION ALL
+      SELECT e.observed_at,'placa',NULL::text,e.plate,NULL::text,d.name,
+        round(e.confidence::numeric*100)::text||'%',NULL::text
+      FROM ops.video_lpr_events e JOIN ops.devices d ON d.id=e.device_id AND d.tenant_id=e.tenant_id AND d.context_id=e.context_id
+      WHERE e.tenant_id=$1 AND e.context_id=$2
+    ) q
+    WHERE $3::text IS NULL OR lower(concat_ws(' ',q.person,q.plate,q.tag,q.device)) LIKE $3::text
+    ORDER BY q.at DESC LIMIT 50 OFFSET $4
+  `,[session.tenantId,session.contextId,like,offset]));
+  send(res,200,{items:rows.rows,nextOffset:rows.rows.length===50?offset+50:null},correlationId);return true;
  }
  if(pathName==='/v1/manager/facial-events/refresh'){
   if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);rateLimit('facial-poll:'+session.contextId,2,45000);
@@ -1311,7 +1383,7 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
  }
  const previewMatch=/^\/v1\/manager\/camera-wall\/([0-9a-f-]{36})\/preview$/i.exec(pathName);
  if(previewMatch){
-  if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);
+  if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);requireCapability(session,'condo.cameras.read');await enabledModules(session,'condo.cameras','condo.devices');
   const wall=await managerCameraRows(session),camera=wall.cameras.find(row=>row.id===previewMatch[1]);
   if(!camera)fail(404,'CAMERA_NOT_ON_WALL','Esta câmera não está na videowall.');
   for(const [id,p] of streamPreviews)if(p.wallMode&&p.viewerUserId===session.userId&&p.deviceId===camera.id)stopStreamPreview(id);
@@ -1322,9 +1394,33 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
  }
  const stopMatch=/^\/v1\/manager\/previews\/([A-Za-z0-9_-]{40,})$/i.exec(pathName);
  if(stopMatch){if(req.method!=='DELETE')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);const preview=streamPreviews.get(stopMatch[1]);if(preview?.viewerUserId!==session.userId||preview?.contextId!==session.contextId)fail(404,'PREVIEW_NOT_FOUND','Prévia não encontrada.');stopStreamPreview(stopMatch[1]);send(res,200,{stopped:true},correlationId);return true;}
+ const directOpenMatch=/^\/v1\/manager\/openings\/([0-9a-f-]{36})\/open$/i.exec(pathName);
+ if(directOpenMatch){
+  if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);requireCapability(session,'condo.access.read');await enabledModules(session,'condo.access');
+  const key=req.headers['idempotency-key'];if(!safeIdempotencyKey(key))fail(400,'IDEMPOTENCY_KEY_REQUIRED','Chave de operação obrigatória.');
+  const pointId=directOpenMatch[1];
+  const existing=await withTenant(session,c=>c.query('SELECT id,state,access_point_id FROM community.manager_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND user_id=$3 AND idempotency_key=$4',[session.tenantId,session.contextId,session.userId,key])).then(r=>r.rows[0]);
+  if(existing){if(existing.access_point_id!==pointId)fail(409,'IDEMPOTENCY_CONFLICT','Chave já utilizada para outra porta.');send(res,200,{attemptId:existing.id,state:existing.state},correlationId);return true;}
+  rateLimit('manager-open:'+session.userId,4,30000);
+  const body=await readJson(req).catch(()=>({}));const address=Number(body?.address),output=Number(body?.output);
+  const prepared=await withTenant(session,async c=>{
+   const point=(await c.query("SELECT p.id,p.name,p.device_id,p.camera_device_id,p.door_number,p.mip_device_address,p.status,p.opening_enabled,d.profile_id,d.integration_protocol,d.api_scheme,d.api_port,d.ip_address FROM community.access_points p JOIN ops.devices d ON d.id=p.device_id AND d.tenant_id=p.tenant_id AND d.context_id=p.context_id WHERE p.id=$1 AND p.tenant_id=$2 AND p.context_id=$3 FOR UPDATE OF p",[pointId,session.tenantId,session.contextId])).rows[0];
+   if(!point||point.status!=='active'||!point.opening_enabled)fail(409,'OPENING_NOT_CONFIGURED','Abertura não está habilitada para este acionamento.');
+   const profile=deviceProfileById(point.profile_id);if(!['hikvision-isapi','intelbras-biot-cgi','intelbras-mip1000'].includes(point.integration_protocol)||profile?.status!=='ready'||!profile.features?.includes('door-control'))fail(409,'DEVICE_NOT_HOMOLOGATED','Controladora não homologada para abertura remota.');
+   const previous=(await c.query('SELECT id,state FROM community.manager_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND user_id=$3 AND idempotency_key=$4',[session.tenantId,session.contextId,session.userId,key])).rows[0];if(previous)return {...previous,replayed:true};
+   const recent=(await c.query("SELECT id FROM (SELECT id,created_at FROM community.manager_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3 UNION ALL SELECT id,created_at FROM community.remote_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3) a WHERE created_at>now()-interval '2 seconds' LIMIT 1",[session.tenantId,session.contextId,pointId])).rows[0];if(recent)fail(429,'OPENING_COOLDOWN','Aguarde antes de nova abertura.');
+   const id=randomUUID();await c.query("INSERT INTO community.manager_open_attempts(id,tenant_id,context_id,user_id,access_point_id,idempotency_key,state,correlation_id) VALUES($1,$2,$3,$4,$5,$6,'pending',$7)",[id,session.tenantId,session.contextId,session.userId,pointId,key,correlationId]);
+   await audit(c,session,'manager.opening.requested','CommunityAccessPoint',pointId,correlationId,{attemptId:id,direct:true,address,output});return {id,point};
+  });
+  if(prepared.replayed){send(res,200,{attemptId:prepared.id,state:prepared.state},correlationId);return true;}
+  const target=(Number.isInteger(address)&&address>=1&&Number.isInteger(output)&&output>=1)?{...prepared.point,mip_device_address:address,door_number:output}:prepared.point;
+  const state=await hikvisionRemoteOpen(target,session);
+  await withTenant(session,async c=>{await c.query("UPDATE community.manager_open_attempts SET state=$1,completed_at=now() WHERE id=$2 AND tenant_id=$3 AND context_id=$4 AND state='pending'",[state,prepared.id,session.tenantId,session.contextId]);await audit(c,session,'manager.opening.result','CommunityAccessPoint',pointId,correlationId,{attemptId:prepared.id,state});});
+  send(res,200,{attemptId:prepared.id,state},correlationId);return true;
+ }
  const openMatch=/^\/v1\/manager\/openings\/([0-9a-f-]{36})\/activate$/i.exec(pathName);
  if(openMatch){
-  if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);
+  if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');sameOrigin(req);requireCapability(session,'condo.access.read');await enabledModules(session,'condo.access');
   const key=req.headers['idempotency-key'];if(!safeIdempotencyKey(key))fail(400,'IDEMPOTENCY_KEY_REQUIRED','Chave de operação obrigatória.');
   const pointId=openMatch[1];
   const existing=await withTenant(session,c=>c.query('SELECT id,state,access_point_id FROM community.manager_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND user_id=$3 AND idempotency_key=$4',[session.tenantId,session.contextId,session.userId,key])).then(r=>r.rows[0]);
@@ -1338,7 +1434,7 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
    if(!point||point.camera_device_id!==preview.deviceId||point.status!=='active'||!point.opening_enabled)fail(409,'OPENING_NOT_CONFIGURED','Abertura não está habilitada para esta câmera.');
    const profile=deviceProfileById(point.profile_id);if(!['hikvision-isapi','intelbras-biot-cgi','intelbras-mip1000'].includes(point.integration_protocol)||profile?.status!=='ready'||!profile.features?.includes('door-control'))fail(409,'DEVICE_NOT_HOMOLOGATED','Controladora não homologada para abertura remota.');
    const previous=(await c.query('SELECT id,state FROM community.manager_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND user_id=$3 AND idempotency_key=$4',[session.tenantId,session.contextId,session.userId,key])).rows[0];if(previous)return {...previous,replayed:true};
-   const recent=(await c.query("SELECT id FROM (SELECT id,created_at FROM community.manager_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3 UNION ALL SELECT id,created_at FROM community.remote_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3) a WHERE created_at>now()-interval '8 seconds' LIMIT 1",[session.tenantId,session.contextId,pointId])).rows[0];if(recent)fail(429,'OPENING_COOLDOWN','Aguarde antes de nova abertura.');
+   const recent=(await c.query("SELECT id FROM (SELECT id,created_at FROM community.manager_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3 UNION ALL SELECT id,created_at FROM community.remote_open_attempts WHERE tenant_id=$1 AND context_id=$2 AND access_point_id=$3) a WHERE created_at>now()-interval '2 seconds' LIMIT 1",[session.tenantId,session.contextId,pointId])).rows[0];if(recent)fail(429,'OPENING_COOLDOWN','Aguarde antes de nova abertura.');
    const id=randomUUID();await c.query("INSERT INTO community.manager_open_attempts(id,tenant_id,context_id,user_id,access_point_id,idempotency_key,state,correlation_id) VALUES($1,$2,$3,$4,$5,$6,'pending',$7)",[id,session.tenantId,session.contextId,session.userId,pointId,key,correlationId]);
    await audit(c,session,'manager.opening.requested','CommunityAccessPoint',pointId,correlationId,{attemptId:id,cameraId:preview.deviceId});return {id,point};
   });
@@ -1376,7 +1472,12 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
 ) activity ORDER BY at DESC,equipment_id,origin LIMIT 100
 `,[session.tenantId,session.contextId])).then(r=>r.rows);
   const mipState=await withTenant(session,c=>c.query('SELECT device_id,checked_at,error FROM ops.mip_access_state WHERE tenant_id=$1 AND context_id=$2',[session.tenantId,session.contextId])).then(r=>r.rows);
-  send(res,200,{sampledAt:new Date().toISOString(),summary,activity,mipState,cameras:wall.cameras,availableCameras:wall.availableCameras,facialEvents,readers,reservations,visitors,openings,accessTrend},correlationId);return true;
+
+  const accessPoints=await withTenant(session,c=>c.query("SELECT p.id,p.name,p.door_number,p.status,p.opening_enabled,p.camera_device_id,p.device_id,d.name AS device_name,d.integration_protocol,d.profile_id,(SELECT ms.devices FROM ops.mip_access_state ms WHERE ms.device_id=d.id AND ms.tenant_id=d.tenant_id AND ms.context_id=d.context_id) AS mip_devices FROM community.access_points p JOIN ops.devices d ON d.id=p.device_id AND d.tenant_id=p.tenant_id AND d.context_id=p.context_id WHERE p.tenant_id=$1 AND p.context_id=$2 AND p.status='active' ORDER BY p.name",[session.tenantId,session.contextId])).then(r=>r.rows);
+
+  const lprPlates=await withTenant(session,c=>c.query(`SELECT e.plate,round(e.confidence::numeric,3)::float AS confidence,e.observed_at,d.name AS camera,EXISTS(SELECT 1 FROM community.registered_vehicles v WHERE v.tenant_id=$1 AND v.context_id=$2 AND upper(regexp_replace(v.plate,'[^A-Z0-9]','','g'))=upper(e.plate) AND v.enabled IS NOT FALSE) AS authorized FROM ops.video_lpr_events e JOIN ops.devices d ON d.id=e.device_id AND d.tenant_id=e.tenant_id AND d.context_id=e.context_id WHERE e.tenant_id=$1 AND e.context_id=$2 ORDER BY e.observed_at DESC LIMIT 8`,[session.tenantId,session.contextId])).then(r=>r.rows);
+  const plateRuns=await withTenant(session,c=>c.query('SELECT r.plate,round(r.confidence::numeric,3)::float AS confidence,r.state,r.output_number,r.detail,r.observed_at,a.name AS rule FROM community.video_access_automation_runs r LEFT JOIN community.video_access_automations a ON a.id=r.automation_id AND a.tenant_id=r.tenant_id AND a.context_id=r.context_id WHERE r.tenant_id=$1 AND r.context_id=$2 ORDER BY r.observed_at DESC LIMIT 8',[session.tenantId,session.contextId])).then(r=>r.rows);
+  send(res,200,{sampledAt:new Date().toISOString(),summary,activity,mipState,lprPlates,plateRuns,accessPoints,cameras:wall.cameras,availableCameras:wall.availableCameras,facialEvents,readers,reservations,visitors,openings,accessTrend},correlationId);return true;
  }
  return false;
 }
@@ -1417,7 +1518,7 @@ async function handleLocalCameraAgent(req,res,url,correlationId){
 }
 
 async function handleVideoAgent(req,res,url,correlationId){
- if(!['/v1/video-agent/cameras','/v1/video-agent/events','/v1/video-agent/telemetry','/v1/video-agent/intelligence/config','/v1/video-agent/intelligence/incidents'].includes(url.pathname))return false;
+ if(!['/v1/video-agent/cameras','/v1/video-agent/events','/v1/video-agent/telemetry','/v1/video-agent/intelligence/config','/v1/video-agent/intelligence/incidents','/v1/video-agent/sources/lease'].includes(url.pathname))return false;
  const secret=bearer(req);if(!secret)fail(401,'AUTH_REQUIRED','Credencial do processador obrigatória');
  rateLimit(`lpr-agent-auth:${clientIp(req)}`,300,60000);
  const found=await query('SELECT * FROM core.get_video_lpr_agent($1)',[tokenHash(secret)]);if(found.rowCount!==1)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');
@@ -1445,24 +1546,37 @@ async function handleVideoAgent(req,res,url,correlationId){
   });
   lprTelemetry.set(agent.agent_id,{at:Date.now(),payload});send(res,200,{ok:true},correlationId);return true;
  }
+
+ if(url.pathname==='/v1/video-agent/sources/lease'&&['POST','DELETE'].includes(req.method)){
+  sameOrigin(req);await enabledModules(session,'condo.management','condo.devices');const body=await readJson(req);
+  const camera=body?.cameraId;if(!safeUuid(camera))fail(400,'VALIDATION_ERROR','Câmera inválida.');
+  const leaseId='analysis:'+agent.agent_id+':'+camera;
+  if(req.method==='DELETE'){send(res,200,{released:await recorderSources.release(leaseId)},correlationId);return true;}
+  let info;try{info=await recorderSources.lookup(session,camera);}catch(error){if(error.code==='42501')fail(403,'AGENT_SCOPE','Processador sem acesso a este ambiente.');throw error;}
+  if(!info||info.spaceId!==agent.condominium_id)fail(404,'CAMERA_NOT_FOUND','Câmera não disponível para este processador.');
+  const assigned=await withTenant(session,async c=>(await c.query("SELECT 1 FROM ops.devices d LEFT JOIN ops.video_lpr_selection s ON s.tenant_id=d.tenant_id AND s.context_id=d.context_id AND s.condominium_id=d.condominium_id AND s.device_id=d.id WHERE d.id=$1 AND d.tenant_id=$2 AND d.context_id=$3 AND d.condominium_id=$4 AND (COALESCE(s.selected,false) OR EXISTS(SELECT 1 FROM ops.video_intelligence_rules r WHERE r.device_id=d.id AND r.enabled AND r.tenant_id=d.tenant_id AND r.context_id=d.context_id))",[camera,session.tenantId,session.contextId,agent.condominium_id])).rowCount);
+  if(!assigned)fail(409,'ANALYSIS_NOT_CONFIGURED','Ative a inteligência desta câmera antes de solicitar o vídeo.');
+  const lease=await recorderSources.acquire(session,info,'main',{id:leaseId,kind:'analysis',base:process.env.NODUOS_VIDEO_AGENT_SOURCE_BASE||undefined});
+  send(res,200,{leaseId:lease.leaseId,cameraId:camera,url:lease.url.replace(/\/\/[^@/]*@/,'//'),quality:'main',transport:'autoregister',expiresAt:new Date(lease.expiresAt).toISOString(),renewAfterSeconds:120},correlationId,{'cache-control':'no-store'});return true;
+ }
  if(url.pathname==='/v1/video-agent/cameras'&&req.method==='GET'){
   await enabledModules(session,'condo.management','condo.devices');
   if(url.searchParams.get('capabilities')==='independent-rules-v1'){
-   const result=await withTenant(session,async c=>{const alive=await c.query('UPDATE ops.video_lpr_agents SET last_seen_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND revoked_at IS NULL',[agent.agent_id,session.tenantId,session.contextId]);if(!alive.rowCount)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');return c.query("SELECT d.id,s.region,s.settings,COALESCE(s.selected,false) AS lpr_enabled FROM ops.devices d LEFT JOIN ops.video_lpr_selection s ON s.tenant_id=d.tenant_id AND s.context_id=d.context_id AND s.condominium_id=d.condominium_id AND s.device_id=d.id WHERE d.tenant_id=$1 AND d.context_id=$2 AND d.condominium_id=$3 AND d.kind='camera' AND (COALESCE(s.selected,false) OR EXISTS (SELECT 1 FROM ops.video_intelligence_rules r WHERE r.tenant_id=d.tenant_id AND r.context_id=d.context_id AND r.condominium_id=d.condominium_id AND r.device_id=d.id AND r.enabled)) ORDER BY d.id",[session.tenantId,session.contextId,agent.condominium_id]);});
-   send(res,200,{items:result.rows.map(item=>({id:item.id,selected:true,lprEnabled:item.lpr_enabled,region:item.region,settings:item.settings})),serverTime:new Date().toISOString()},correlationId);return true;
+   const result=await withTenant(session,async c=>{const alive=await c.query('UPDATE ops.video_lpr_agents SET last_seen_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND revoked_at IS NULL',[agent.agent_id,session.tenantId,session.contextId]);if(!alive.rowCount)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');return c.query("SELECT d.id,s.region,s.settings,COALESCE(s.selected,false) AS lpr_enabled,(SELECT m.transport FROM ops.recorder_channel_cameras m WHERE m.camera_id=d.id) AS transport FROM ops.devices d LEFT JOIN ops.video_lpr_selection s ON s.tenant_id=d.tenant_id AND s.context_id=d.context_id AND s.condominium_id=d.condominium_id AND s.device_id=d.id WHERE d.tenant_id=$1 AND d.context_id=$2 AND d.condominium_id=$3 AND d.kind='camera' AND NOT EXISTS(SELECT 1 FROM ops.recorder_channel_cameras m WHERE m.camera_id=d.id AND NOT m.enabled) AND (COALESCE(s.selected,false) OR EXISTS (SELECT 1 FROM ops.video_intelligence_rules r WHERE r.tenant_id=d.tenant_id AND r.context_id=d.context_id AND r.condominium_id=d.condominium_id AND r.device_id=d.id AND r.enabled)) ORDER BY d.id",[session.tenantId,session.contextId,agent.condominium_id]);});
+   send(res,200,{items:result.rows.map(item=>({id:item.id,selected:true,lprEnabled:item.lpr_enabled,region:item.region,settings:item.settings,transport:item.transport||'ip'})),serverTime:new Date().toISOString()},correlationId);return true;
   }
-  const result=await withTenant(session,async c=>{const alive=await c.query('UPDATE ops.video_lpr_agents SET last_seen_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND revoked_at IS NULL',[agent.agent_id,session.tenantId,session.contextId]);if(!alive.rowCount)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');return c.query("SELECT d.id,s.region,s.settings FROM ops.video_lpr_selection s JOIN ops.devices d ON d.id=s.device_id AND d.tenant_id=s.tenant_id AND d.context_id=s.context_id AND d.condominium_id=s.condominium_id WHERE s.tenant_id=$1 AND s.context_id=$2 AND s.condominium_id=$3 AND s.selected AND d.kind='camera' ORDER BY d.id",[session.tenantId,session.contextId,agent.condominium_id]);});
-  send(res,200,{items:result.rows.map(item=>({id:item.id,selected:true,region:item.region,settings:item.settings})),serverTime:new Date().toISOString()},correlationId);return true;
+  const result=await withTenant(session,async c=>{const alive=await c.query('UPDATE ops.video_lpr_agents SET last_seen_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND revoked_at IS NULL',[agent.agent_id,session.tenantId,session.contextId]);if(!alive.rowCount)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');return c.query("SELECT d.id,s.region,s.settings,(SELECT m.transport FROM ops.recorder_channel_cameras m WHERE m.camera_id=d.id) AS transport FROM ops.video_lpr_selection s JOIN ops.devices d ON d.id=s.device_id AND d.tenant_id=s.tenant_id AND d.context_id=s.context_id AND d.condominium_id=s.condominium_id WHERE s.tenant_id=$1 AND s.context_id=$2 AND s.condominium_id=$3 AND s.selected AND d.kind='camera' AND NOT EXISTS(SELECT 1 FROM ops.recorder_channel_cameras m WHERE m.camera_id=d.id AND NOT m.enabled) ORDER BY d.id",[session.tenantId,session.contextId,agent.condominium_id]);});
+  send(res,200,{items:result.rows.map(item=>({id:item.id,selected:true,region:item.region,settings:item.settings,transport:item.transport||'ip'})),serverTime:new Date().toISOString()},correlationId);return true;
  }
  if(url.pathname==='/v1/video-agent/intelligence/config'&&req.method==='GET'){
   await enabledModules(session,'condo.management','condo.devices');
   if(url.searchParams.get('capabilities')==='independent-rules-v1'){
-   const result=await withTenant(session,async c=>{const alive=await c.query('UPDATE ops.video_lpr_agents SET last_seen_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND revoked_at IS NULL',[agent.agent_id,session.tenantId,session.contextId]);if(!alive.rowCount)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');return c.query('SELECT r.id,r.device_id,r.type,r.name,r.severity,r.cooldown_seconds,r.schedule,r.configuration,r.updated_at FROM ops.video_intelligence_rules r JOIN ops.devices d ON d.id=r.device_id AND d.tenant_id=r.tenant_id AND d.context_id=r.context_id AND d.condominium_id=r.condominium_id WHERE r.tenant_id=$1 AND r.context_id=$2 AND r.condominium_id=$3 AND r.enabled AND d.kind=\'camera\' ORDER BY r.created_at',[session.tenantId,session.contextId,agent.condominium_id]);});
+   const result=await withTenant(session,async c=>{const alive=await c.query('UPDATE ops.video_lpr_agents SET last_seen_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND revoked_at IS NULL',[agent.agent_id,session.tenantId,session.contextId]);if(!alive.rowCount)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');return c.query('SELECT r.id,r.device_id,r.type,r.name,r.severity,r.cooldown_seconds,r.schedule,r.configuration,r.updated_at FROM ops.video_intelligence_rules r JOIN ops.devices d ON d.id=r.device_id AND d.tenant_id=r.tenant_id AND d.context_id=r.context_id AND d.condominium_id=r.condominium_id WHERE r.tenant_id=$1 AND r.context_id=$2 AND r.condominium_id=$3 AND r.enabled AND d.kind=\'camera\' AND NOT EXISTS(SELECT 1 FROM ops.recorder_channel_cameras m WHERE m.camera_id=d.id AND NOT m.enabled) ORDER BY r.created_at',[session.tenantId,session.contextId,agent.condominium_id]);});
    send(res,200,{items:result.rows.map(item=>({id:item.id,deviceId:item.device_id,type:item.type,name:item.name,severity:item.severity,cooldownSeconds:item.cooldown_seconds,schedule:item.schedule,configuration:item.configuration,updatedAt:item.updated_at}))},correlationId);return true;
   }
   const result=await withTenant(session,async c=>{
    const alive=await c.query('UPDATE ops.video_lpr_agents SET last_seen_at=now() WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND revoked_at IS NULL',[agent.agent_id,session.tenantId,session.contextId]);if(!alive.rowCount)fail(401,'AGENT_DENIED','Credencial inválida ou revogada');
-   return c.query("SELECT r.id,r.device_id,r.type,r.name,r.enabled,r.severity,r.cooldown_seconds,r.schedule,r.configuration FROM ops.video_intelligence_rules r JOIN ops.video_lpr_selection s ON s.tenant_id=r.tenant_id AND s.context_id=r.context_id AND s.condominium_id=r.condominium_id AND s.device_id=r.device_id AND s.selected WHERE r.tenant_id=$1 AND r.context_id=$2 AND r.condominium_id=$3 AND r.enabled ORDER BY r.created_at",[session.tenantId,session.contextId,agent.condominium_id]);
+   return c.query("SELECT r.id,r.device_id,r.type,r.name,r.enabled,r.severity,r.cooldown_seconds,r.schedule,r.configuration FROM ops.video_intelligence_rules r JOIN ops.video_lpr_selection s ON s.tenant_id=r.tenant_id AND s.context_id=r.context_id AND s.condominium_id=r.condominium_id AND s.device_id=r.device_id AND s.selected WHERE r.tenant_id=$1 AND r.context_id=$2 AND r.condominium_id=$3 AND r.enabled AND NOT EXISTS(SELECT 1 FROM ops.recorder_channel_cameras m WHERE m.camera_id=r.device_id AND NOT m.enabled) ORDER BY r.created_at",[session.tenantId,session.contextId,agent.condominium_id]);
   });
   send(res,200,{items:result.rows.map(item=>({id:item.id,deviceId:item.device_id,type:item.type,name:item.name,severity:item.severity,cooldownSeconds:item.cooldown_seconds,schedule:item.schedule,configuration:item.configuration}))},correlationId);return true;
  }
@@ -1489,8 +1603,22 @@ async function handleVideoAgent(req,res,url,correlationId){
 async function handlePrivate(req, res, url, correlationId) {
   const session = await authenticate(req);
   session.auditOrigin = auditOrigin(req);
-  if(await createNotificationsHandler({withTenant,send,fail,sameOrigin,audit,readJson,publicPushKey:process.env.NODEOS_VAPID_PUBLIC_KEY})(req,res,url,session,correlationId))return;
+  if(session.user.organizationType==='individual_video'){
+   if(!individualVideoRouteAllowed(req.method,url.pathname))fail(403,'INDIVIDUAL_VIDEO_ONLY','Seu acesso é exclusivo aos DVRs autorizados e à sua conta.');
+   if(session.user.initialPasswordRequired&&!['POST /v1/auth/initial-password','GET /v1/auth/me','POST /v1/auth/logout'].includes(req.method+' '+url.pathname))fail(403,'INITIAL_PASSWORD_REQUIRED','Altere sua senha temporária antes de continuar.');
+   if(await videoIndividual(req,res,url,session,correlationId))return;
+   if(req.method==='GET'&&url.pathname==='/v1/settings'){const brand=await withTenant(session,async c=>(await c.query('SELECT core.effective_brand() AS data')).rows[0].data);send(res,200,brand,correlationId);return;}
+   if(req.method==='GET'&&url.pathname==='/v1/ui/modules'){send(res,200,{items:[]},correlationId);return;}
+  }
+  if(session.user.organizationType!=='individual_video'&&await recorderAutoregister(req,res,url,session,correlationId))return;
+  if(await createAlertChannelsHandler({withTenant,send,fail,sameOrigin,audit,readJson,rateLimit,requireCapability,enabledModules,botUsername:process.env.NODEOS_ALERT_BOT_USERNAME})(req,res,url,session,correlationId))return;
+  if(await createNotificationsHandler({withTenant,send,fail,sameOrigin,audit,readJson,publicPushKey:process.env.NODEOS_VAPID_PUBLIC_KEY,requireCapability,enabledModules})(req,res,url,session,correlationId))return;
   if(session.role==='unit_manager'&&session.user.initialPasswordRequired&&!['POST /v1/auth/initial-password','POST /v1/auth/logout','GET /v1/auth/me'].includes(`${req.method} ${url.pathname}`))fail(403,'INITIAL_PASSWORD_REQUIRED','Altere sua senha temporária antes de continuar.');
+  if(personVideoRouteAllowed(req.method,url.pathname)&&await personVideo(req,res,url,session,correlationId))return;
+  if(session.role==='end_user'&&!videoClientRoutes.has(`${req.method} ${url.pathname}`)){
+   const videoClient=await withTenant(session,async c=>(await c.query("SELECT core.portal_self()->'profile'->>'kind' AS kind")).rows[0]?.kind==='dvr_client').catch(()=>false);
+   if(videoClient)fail(403,'VIDEO_CLIENT_ONLY','Seu acesso é exclusivo aos DVRs liberados e à sua conta.');
+  }
   if(session.role==='end_user'&&!allowsPortalRequest(req.method,url.pathname)&&!((req.method==='GET'&&['/v1/portal/voice','/v1/portal/voice/ice'].includes(url.pathname))||(req.method==='POST'&&url.pathname==='/v1/portal/voice/preference'))&&!(communityEnabled&&allowsCommunityPortalRequest(req.method,url.pathname)))fail(403,'PORTAL_SCOPE_ONLY','Sua conta acessa somente seus próprios dados no portal.');
   if(session.role==='unit_manager'&&!allowsFlatManagerRequest(req.method,url.pathname)&&!allowsFlatOperationsRequest(req.method,url.pathname))fail(403,'FLAT_SCOPE_ONLY','Sua conta acessa somente as unidades administradas.');
   if(session.role==='flat_staff'&&!allowsFlatOperationsRequest(req.method,url.pathname)&&!['GET /v1/auth/me','GET /v1/auth/contexts','POST /v1/auth/context','POST /v1/auth/logout','GET /v1/account','PATCH /v1/account','GET /v1/settings','GET /v1/ui/modules'].includes(`${req.method} ${url.pathname}`))fail(403,'FLAT_STAFF_ONLY','Sua conta acessa somente as tarefas atribuídas.');
@@ -1508,6 +1636,8 @@ async function handlePrivate(req, res, url, correlationId) {
   if(communityEnabled&&await portalOpeningHandler(req,res,url,session,correlationId))return;
   if(communityEnabled&&await communityPortal(req,res,url,session,correlationId))return;
   if(communityEnabled&&await communityManager(req,res,url,session,correlationId))return;
+  if(await handleCommonAreas(req,res,url,session,correlationId))return;
+  if(await handleDeliveries(req,res,url,session,correlationId))return;
   if(session.role==='end_user'&&url.pathname==='/v1/ui/modules'){send(res,200,{items:[]},correlationId);return;}
   if(session.role==='end_user'&&url.pathname==='/v1/settings'){
     const data=await withTenant(session,async c=>(await c.query('SELECT core.portal_self() AS data')).rows[0].data);
@@ -1584,22 +1714,36 @@ async function handlePrivate(req, res, url, correlationId) {
   }
   if (key === "GET /v1/master/health") {
     if (session.user.contextKind !== "master" || !["owner","admin"].includes(session.role)) fail(403,"CONTEXT_DENIED","Disponível apenas para o Master.");
-    const [platform,operations,nodeos,logs,peerDump]=await Promise.all([
+    const [platform,operations,nodeos,logs,peerDump,deviceEvents]=await Promise.all([
       withTenant(session,client=>client.query('SELECT core.master_health() AS health')).then(result=>result.rows[0].health),
       withTenant(session,client=>client.query('SELECT core.master_operations() AS operations')).then(result=>result.rows[0].operations),
       localServerSnapshot(),recentServiceLogs(),
-      wg(['show',wireguardProfile().interfaceName,'dump']).then(result=>result.stdout).catch(()=>null)
+      wg(['show',wireguardProfile().interfaceName,'dump']).then(result=>result.stdout).catch(()=>null),
+      withTenant(session,client=>client.query('SELECT core.master_device_events(60) AS events')).then(result=>result.rows[0].events)
     ]);
     const peers=wireguardPeers(peerDump);
     const tunnels=operations.tunnels.map(({peerPublicKey,...tunnel})=>{
       const runtime=peerPublicKey?peers.get(peerPublicKey):null;
       return {...tunnel,connected:runtime?.connected??false,handshakeAgeSeconds:runtime?.handshakeAgeSeconds??null,lastHandshakeAt:runtime?.lastHandshakeAt??tunnel.lastRecordedHandshake,rxBytes:runtime?.rxBytes??null,txBytes:runtime?.txBytes??null,runtimeAvailable:peerDump!==null};
     });
-    send(res,200,{sampledAt:new Date().toISOString(),platform,devices:operations.devices,tunnels,attention:operations.attention,servers:[nodeos,lprServerSnapshot(lprTelemetry)],logs:logs.slice(0,60),services:{api:'online',database:'online',wireguard:peerDump===null?'unknown':'online'}},correlationId);return;
+    send(res,200,{sampledAt:new Date().toISOString(),platform,devices:operations.devices,tunnels,attention:operations.attention,servers:[nodeos,lprServerSnapshot(lprTelemetry)],logs:logs.slice(0,60),services:{api:'online',database:'online',wireguard:peerDump===null?'unknown':'online'},events:deviceEvents},correlationId);return;
+  }
+  if (key === "GET /v1/partner/health") {
+    requireCapability(session, "overview.read");
+    if (session.user.contextKind !== "partner") fail(403, "CONTEXT_DENIED", "Disponível apenas para parceiros.");
+    const health = await withTenant(session, (client) => client.query("SELECT core.partner_health() AS health")).then((result) => result.rows[0].health);
+    send(res, 200, { sampledAt: new Date().toISOString(), ...health }, correlationId);
+    return;
   }
   if (key === "GET /v1/overview") {
     requireCapability(session, "overview.read");
-    const result = await withTenant(session, (client) => client.query("SELECT (SELECT count(*)::int FROM ops.spaces WHERE tenant_id=$1 AND context_id=$2) AS spaces,(SELECT count(*)::int FROM ops.people WHERE tenant_id=$1 AND context_id=$2) AS people,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1 AND context_id=$2) AS devices,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1 AND context_id=$2 AND status='online') AS devices_online", [session.tenantId, session.contextId]));
+    if (session.user.contextKind === 'partner') {
+      const partnerResult = await withTenant(session, (client) => client.query("SELECT core.partner_overview() AS overview"));
+      send(res, 200, partnerResult.rows[0].overview, correlationId);
+      return;
+    }
+    const overviewSql = "SELECT (SELECT count(*)::int FROM ops.spaces WHERE tenant_id=$1 AND context_id=$2) AS spaces,(SELECT count(*)::int FROM ops.people WHERE tenant_id=$1 AND context_id=$2) AS people,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1 AND context_id=$2) AS devices,(SELECT count(*)::int FROM ops.devices WHERE tenant_id=$1 AND context_id=$2 AND status='online') AS devices_online";
+    const result = await withTenant(session, (client) => client.query(overviewSql, [session.tenantId, session.contextId]));
     send(res, 200, result.rows[0], correlationId);
     return;
   }
@@ -1697,7 +1841,9 @@ const partnerStructure=partnerStructureHandler({withTenant,readJson,send,fail,id
 const personActions=personActionsHandler({withTenant,readJson,send,fail,idempotent,sameOrigin,requireCapability,requireCommunityEntitlement:communityAccess.requireCommunityEntitlement});
 const unitsOverview=communityOverviewHandler({withTenant,send,requireCapability});
 const communityManager=communityManagerHandler({withTenant,readJson,send,fail,idempotent,randomUUID,audit,sameOrigin,requireCommunityEntitlement:communityAccess.requireCommunityEntitlement,deviceProfileById});
-const communityPortal=communityPortalHandler({withTenant,readJson,send,fail,idempotent,randomUUID,audit,sameOrigin,requireResidentEntitlement:communityAccess.requireResidentEntitlement,residentFeatures:communityAccess.residentFeatures,inviteKey:process.env.COMMUNITY_INVITE_KEY});
+const communityPortal=communityPortalHandler({withTenant,readJson,send,fail,idempotent,randomUUID,audit,sameOrigin,requireResidentEntitlement:communityAccess.requireResidentEntitlement,residentFeatures:communityAccess.residentFeatures,inviteKey:process.env.COMMUNITY_INVITE_KEY,validateLocationRules,getLocationRules});
+const handleCommonAreas=commonAreasHandler({withTenant,readJson,send,fail,audit,sameOrigin,requireCapability,randomUUID});
+const handleDeliveries=deliveriesHandler({withTenant,readJson,send,fail,sameOrigin,requireCapability,enabledModules,audit,randomUUID});
 const communityVisitPublic=communityVisitPublicHandler({query,withTenant,readJson,send,fail,sameOrigin,rateLimit,clientIp,randomUUID,requirePublicInviteEntitlement:communityAccess.requirePublicInviteEntitlement,auditPublicVisit:async(c,s,id,cid)=>c.query("INSERT INTO core.audit_log(tenant_id,context_id,user_id,action,resource_type,resource_id,correlation_id,metadata) VALUES($1,$2,NULL,'community.visit.registered','CommunityVisit',$3,$4,'{}'::jsonb)",[s.tenantId,s.contextId,id,cid])});
 const portal=portalHandler({query,withTenant,readJson,send,fail,rateLimit,clientIp,token,tokenHash,hashPassword,verifyPassword,sameOrigin});
 const flat={private:flatHandler({withTenant,send,fail,readJson,hashPassword,randomUUID,audit,idempotent,enabledModules})};
@@ -1773,7 +1919,7 @@ server.headersTimeout = 10000;
 server.keepAliveTimeout = 5000;
 server.maxRequestsPerSocket = 500;
 
-server.listen(config.port, config.host, () => log({ level: "info", event: "started", host: config.host, port: config.port }));
+server.listen(config.port, config.host, () => { log({ level: "info", event: "started", host: config.host, port: config.port }); if(process.env.NODUOS_ANALYSIS_KEEPER!=='0')analysisKeeper.start(); });
 let coworkWorkRunning=false;
 const coworkWorkTimer=setInterval(async()=>{
   if(coworkWorkRunning)return;
@@ -1806,6 +1952,9 @@ retirementWorkTimer.unref();
 
 async function shutdown(signal) {
   log({ level: "info", event: "shutdown", signal });
+  videoStreams.close();
+  analysisKeeper.stop();
+  recorderSources.close();
   for(const previewId of streamPreviews.keys())stopStreamPreview(previewId);
   clearInterval(coworkWorkTimer);
   clearInterval(retirementWorkTimer);
