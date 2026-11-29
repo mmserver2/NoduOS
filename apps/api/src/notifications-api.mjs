@@ -15,8 +15,11 @@ export async function storeAlert(client, scope, alert) {
     [randomUUID(),scope.tenantId,scope.contextId,alert.sourceKey,alert.type,alert.severity,alert.title,alert.detail||'',alert.targetType,alert.targetId||null,alert.occurredAt||new Date(),alert.condominiumId||null]);
 }
 
-export function createNotificationsHandler({withTenant,send,fail,sameOrigin,audit,readJson,publicPushKey}) {
+export function createNotificationsHandler({withTenant,send,fail,sameOrigin,audit,readJson,publicPushKey,requireCapability,enabledModules}) {
  return async function notificationsHandler(req,res,url,session,correlationId) {
+  if(!url.pathname.startsWith('/v1/notifications'))return false;
+  requireCapability(session,'condo.notifications.read');
+  await enabledModules(session,'condo.notifications');
   if(url.pathname==='/v1/notifications/devices/status'){
    if(!['owner','admin','operator','viewer'].includes(session.role))fail(403,'NOTIFICATIONS_DENIED','Notificações indisponíveis para esta conta.');
    if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
@@ -67,10 +70,19 @@ export function createNotificationsHandler({withTenant,send,fail,sameOrigin,audi
    const result=await withTenant(session,c=>c.query(`SELECT n.id,n.category,n.severity,n.title,n.detail,n.target_type,n.target_id,n.condominium_id,n.occurred_at,n.created_at,to_char(n.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,r.read_at
     FROM ops.notifications n LEFT JOIN ops.notification_receipts r ON r.notification_id=n.id AND r.tenant_id=n.tenant_id AND r.context_id=n.context_id AND r.user_id=$3
     WHERE n.tenant_id=$1 AND n.context_id=$2 AND ($4::timestamptz IS NULL OR (n.created_at,n.id)<($4::timestamptz,$5::uuid)) ORDER BY n.created_at DESC,n.id DESC LIMIT 50`,[session.tenantId,session.contextId,session.userId,before||null,beforeId||null]));
+   if(session.user&&session.user.contextKind==='partner'){
+    const kids=(await withTenant(session,c=>c.query('SELECT core.partner_notifications($1,$2,50) AS items',[before||null,beforeId||null]))).rows[0].items;
+    const merged=[...result.rows,...kids].sort((a,b)=>a.cursor_at<b.cursor_at?1:a.cursor_at>b.cursor_at?-1:a.id<b.id?1:a.id>b.id?-1:0);
+    send(res,200,{items:merged.slice(0,50),hasMore:merged.length>50||result.rows.length===50||kids.length===50},correlationId);return true;
+   }
    send(res,200,{items:result.rows,hasMore:result.rows.length===50},correlationId);return true;
   }
   if(req.method==='POST'&&match[1]){
    sameOrigin(req);
+   if(session.user&&session.user.contextKind==='partner'){
+    const handled=await withTenant(session,async c=>{const ok=(await c.query('SELECT core.partner_notification_read($1) AS ok',[match[1]])).rows[0].ok;if(ok)await audit(c,session,'notification.read','Notification',match[1],correlationId);return ok;});
+    if(handled){send(res,200,{ok:true},correlationId);return true;}
+   }
    await withTenant(session,async c=>{
     const result=await c.query(`INSERT INTO ops.notification_receipts(tenant_id,context_id,user_id,notification_id)
      SELECT tenant_id,context_id,$3,id FROM ops.notifications WHERE tenant_id=$1 AND context_id=$2 AND id=$4 ON CONFLICT DO NOTHING RETURNING notification_id`,[session.tenantId,session.contextId,session.userId,match[1]]);
