@@ -594,6 +594,18 @@ async function enabledModules(session,...ids) { await withTenant(session,client=
 function videoRuleManager(session){
   if(!['owner','admin'].includes(session.role))fail(403,'VIDEO_RULES_MANAGER_REQUIRED','Somente gestores podem alterar regras de inteligência de vídeo.');
 }
+const LPR_GO2RTC_API=process.env.NODUOS_LPR_GO2RTC_API||'http://127.0.0.1:19841';
+async function captureIncidentEvidence(session,incidentId,deviceId){
+  try{
+    const alias='vision_cam_'+deviceId.replaceAll('-','');
+    const response=await fetch(LPR_GO2RTC_API+'/api/frame.jpeg?src='+encodeURIComponent(alias),{signal:AbortSignal.timeout(6000)});
+    if(!response.ok)return;
+    const image=Buffer.from(await response.arrayBuffer());
+    if(image.length<100||image.length>2000000||image[0]!==0xff||image[1]!==0xd8||image[2]!==0xff)return;
+    const sha256=createHash('sha256').update(image).digest('hex');
+    await withTenant(session,c=>c.query("UPDATE ops.video_intelligence_incidents SET evidence_jpeg=$1,evidence_sha256=$2,evidence_expires_at=now()+interval '30 days' WHERE id=$3 AND tenant_id=$4 AND context_id=$5 AND evidence_jpeg IS NULL",[image,sha256,incidentId,session.tenantId,session.contextId]));
+  }catch{}
+}
 async function visionSyncStatus(){
   try{
     const raw=await readFile('/var/lib/noduos-vision-status/status.json','utf8');
@@ -663,7 +675,7 @@ async function videoIntelligenceOperations(req,res,url,session,correlationId){
       const severity=url.searchParams.get('severity');if(severity&&!['low','medium','high','critical'].includes(severity))fail(400,'VALIDATION_ERROR','Severidade inválida');
       const beforeRaw=url.searchParams.get('before');let before=null;if(beforeRaw){before=new Date(beforeRaw);if(Number.isNaN(before.getTime()))fail(400,'VALIDATION_ERROR','Cursor inválido');}
       const limit=Math.min(200,Math.max(1,Number(url.searchParams.get('limit'))||50));
-      const result=await withTenant(session,c=>c.query("SELECT i.id,i.rule_id,i.device_id,i.kind,i.subject_type,i.confidence,i.observed_at,i.received_at,i.status,i.acknowledged_at,i.resolved_at,i.note,i.metadata,i.evidence_jpeg IS NOT NULL AS has_evidence,r.name AS rule_name,COALESCE(r.severity,'medium') AS severity,d.name AS camera_name FROM ops.video_intelligence_incidents i LEFT JOIN ops.video_intelligence_rules r ON r.id=i.rule_id AND r.tenant_id=i.tenant_id AND r.context_id=i.context_id LEFT JOIN ops.devices d ON d.id=i.device_id AND d.tenant_id=i.tenant_id AND d.context_id=i.context_id WHERE i.tenant_id=$1 AND i.context_id=$2 AND i.condominium_id=$3 AND ($4::text IS NULL OR i.status=$4) AND ($5::uuid IS NULL OR i.device_id=$5) AND ($6::text IS NULL OR COALESCE(r.severity,'medium')=$6) AND ($7::timestamptz IS NULL OR i.observed_at<$7) ORDER BY i.observed_at DESC LIMIT $8",[session.tenantId,session.contextId,condominiumId,state||null,deviceId||null,severity||null,before,limit]));
+      const result=await withTenant(session,c=>c.query("SELECT i.id,i.rule_id,i.device_id,i.kind,i.subject_type,i.confidence,i.observed_at,i.received_at,i.status,i.acknowledged_at,i.resolved_at,i.note,i.metadata,i.evidence_jpeg IS NOT NULL AS has_evidence,COALESCE((i.metadata->>'occurrenceCount')::int,1) AS occurrence_count,r.name AS rule_name,COALESCE(r.severity,'medium') AS severity,d.name AS camera_name FROM ops.video_intelligence_incidents i LEFT JOIN ops.video_intelligence_rules r ON r.id=i.rule_id AND r.tenant_id=i.tenant_id AND r.context_id=i.context_id LEFT JOIN ops.devices d ON d.id=i.device_id AND d.tenant_id=i.tenant_id AND d.context_id=i.context_id WHERE i.tenant_id=$1 AND i.context_id=$2 AND i.condominium_id=$3 AND ($4::text IS NULL OR i.status=$4) AND ($5::uuid IS NULL OR i.device_id=$5) AND ($6::text IS NULL OR COALESCE(r.severity,'medium')=$6) AND ($7::timestamptz IS NULL OR i.observed_at<$7) ORDER BY i.observed_at DESC LIMIT $8",[session.tenantId,session.contextId,condominiumId,state||null,deviceId||null,severity||null,before,limit]));
       const nextCursor=result.rows.length===limit?result.rows[result.rows.length-1].observed_at:null;
       send(res,200,{items:result.rows,nextCursor},correlationId);return true;
     }
@@ -723,6 +735,13 @@ async function condominiumOnboarding(req,res,url,session,correlationId) {
     const [,condominiumId,eventId]=lprEvidenceMatch;if(!safeUuid(condominiumId)||!safeUuid(eventId))fail(400,'VALIDATION_ERROR','Registro inválido');
     requireCapability(session,'condo.devices.read');await enabledModules(session,'condo.devices');
     const result=await withTenant(session,c=>c.query("SELECT encode(evidence_jpeg,'base64') AS image FROM ops.video_lpr_events WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND evidence_jpeg IS NOT NULL AND (evidence_expires_at IS NULL OR evidence_expires_at>now())",[eventId,session.tenantId,session.contextId,condominiumId]));
+    if(!result.rowCount)fail(404,'NOT_FOUND','Evidência não encontrada');send(res,200,{dataUrl:'data:image/jpeg;base64,'+result.rows[0].image},correlationId);return true;
+  }
+  const incidentEvidenceMatch=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})\/video-intelligence\/intelligence\/incidents\/([0-9a-f-]{36})\/evidence$/i);
+  if(incidentEvidenceMatch&&req.method==='GET'){
+    const [,condominiumId,incidentId]=incidentEvidenceMatch;if(!safeUuid(condominiumId)||!safeUuid(incidentId))fail(400,'VALIDATION_ERROR','Registro inválido');
+    requireCapability(session,'condo.devices.read');await enabledModules(session,'condo.devices');
+    const result=await withTenant(session,c=>c.query("SELECT encode(evidence_jpeg,'base64') AS image FROM ops.video_intelligence_incidents WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND evidence_jpeg IS NOT NULL AND (evidence_expires_at IS NULL OR evidence_expires_at>now())",[incidentId,session.tenantId,session.contextId,condominiumId]));
     if(!result.rowCount)fail(404,'NOT_FOUND','Evidência não encontrada');send(res,200,{dataUrl:'data:image/jpeg;base64,'+result.rows[0].image},correlationId);return true;
   }
   const lprEventMatch=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})\/video-intelligence\/events$/i);
@@ -1608,15 +1627,27 @@ async function handleVideoAgent(req,res,url,correlationId){
   const result=await withTenant(session,async c=>{
    const rule=await c.query("SELECT id,device_id,type,severity,name FROM ops.video_intelligence_rules WHERE id=$1 AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND enabled",[incident.ruleId,session.tenantId,session.contextId,agent.condominium_id]);
    if(!rule.rowCount||rule.rows[0].device_id!==incident.deviceId||rule.rows[0].type!==incident.kind)fail(403,'INCIDENT_RULE_DENIED','A regra não está autorizada para esta câmera.');
-   const inserted=await c.query("INSERT INTO ops.video_intelligence_incidents(id,tenant_id,context_id,condominium_id,rule_id,device_id,kind,subject_type,confidence,observed_at,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id",[incident.id,session.tenantId,session.contextId,agent.condominium_id,incident.ruleId,incident.deviceId,incident.kind,incident.subjectType,incident.confidence,incident.observedAt,JSON.stringify(incident.metadata)]);
+   // Dedupe estilo Alertmanager (repeat_interval): uma rajada de repeticoes da mesma regra, enquanto o
+   // incidente anterior ainda estiver aberto e recente, vira 1 linha so com occurrenceCount, em vez de
+   // uma linha nova por deteccao (era assim que uma regra mal calibrada gerava milhares de linhas).
+   const collapsed=await c.query(
+    `UPDATE ops.video_intelligence_incidents
+     SET observed_at=$1,
+         metadata=coalesce(metadata,'{}'::jsonb)||jsonb_build_object('occurrenceCount',coalesce((metadata->>'occurrenceCount')::int,1)+1)
+     WHERE id=(SELECT id FROM ops.video_intelligence_incidents WHERE tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND rule_id=$5 AND status IN ('new','acknowledged') AND observed_at>now()-interval '15 minutes' ORDER BY observed_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED)
+     RETURNING id`,
+    [incident.observedAt,session.tenantId,session.contextId,agent.condominium_id,incident.ruleId]);
+   if(collapsed.rowCount)return {id:collapsed.rows[0].id,duplicate:false,collapsed:true};
+   const inserted=await c.query("INSERT INTO ops.video_intelligence_incidents(id,tenant_id,context_id,condominium_id,rule_id,device_id,kind,subject_type,confidence,observed_at,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id",[incident.id,session.tenantId,session.contextId,agent.condominium_id,incident.ruleId,incident.deviceId,incident.kind,incident.subjectType,incident.confidence,incident.observedAt,JSON.stringify({...incident.metadata,occurrenceCount:1})]);
    if(inserted.rowCount){
     await audit(c,session,'video.incident.detected','VideoIntelligenceIncident',incident.id,correlationId,{ruleId:incident.ruleId,deviceId:incident.deviceId,kind:incident.kind});
     const event=incidentAlert({...incident,severity:rule.rows[0].severity});
     if(event)await storeAlert(c,session,{...event,detail:rule.rows[0].name,sourceKey:'incident:'+incident.id,targetType:'video',targetId:incident.id,condominiumId:agent.condominium_id,occurredAt:incident.observedAt});
+    captureIncidentEvidence(session,incident.id,incident.deviceId).catch(()=>{});
    }
-   return {id:incident.id,duplicate:!inserted.rowCount};
+   return {id:incident.id,duplicate:!inserted.rowCount,collapsed:false};
   });
-  send(res,result.duplicate?200:201,result,correlationId);return true;
+  send(res,result.duplicate||result.collapsed?200:201,result,correlationId);return true;
  }
  if(url.pathname==='/v1/video-agent/events'&&req.method==='POST'){
   const target=new URL(`/v1/condominiums/${agent.condominium_id}/video-intelligence/events`,'http://localhost');return condominiumOnboarding(req,res,target,session,correlationId);
