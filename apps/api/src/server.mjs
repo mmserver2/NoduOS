@@ -595,10 +595,10 @@ function videoRuleManager(session){
   if(!['owner','admin'].includes(session.role))fail(403,'VIDEO_RULES_MANAGER_REQUIRED','Somente gestores podem alterar regras de inteligência de vídeo.');
 }
 async function videoIntelligenceOperations(req,res,url,session,correlationId){
-  const match=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})\/video-intelligence\/intelligence\/(rules|incidents|dashboard)(?:\/([0-9a-f-]{36})(?:\/(acknowledge|resolve|history))?)?$/i);
+  const match=url.pathname.match(/^\/v1\/condominiums\/([0-9a-f-]{36})\/video-intelligence\/intelligence\/(rules|incidents|dashboard)(?:\/([0-9a-f-]{36}|bulk)(?:\/(acknowledge|resolve|history))?)?$/i);
   if(!match)return false;
   const [,condominiumId,resource,itemId,action]=match;
-  if(!safeUuid(condominiumId)||(itemId&&!safeUuid(itemId)))fail(400,'VALIDATION_ERROR','Identificador inválido');
+  if(!safeUuid(condominiumId)||(itemId&&itemId!=='bulk'&&!safeUuid(itemId)))fail(400,'VALIDATION_ERROR','Identificador inválido');
   requireCapability(session,'condo.devices.read');await enabledModules(session,'condo.devices');
   if(resource==='dashboard'&&req.method==='GET'){
     const result=await withTenant(session,async client=>{
@@ -652,9 +652,25 @@ async function videoIntelligenceOperations(req,res,url,session,correlationId){
   if(resource==='incidents'){
     if(req.method==='GET'&&!itemId){
       const state=url.searchParams.get('state');if(state&&!validIncidentState(state))fail(400,'VALIDATION_ERROR','Estado inválido');
-      const result=await withTenant(session,c=>c.query("SELECT i.id,i.rule_id,i.device_id,i.kind,i.subject_type,i.confidence,i.observed_at,i.received_at,i.status,i.acknowledged_at,i.resolved_at,i.note,i.metadata,i.evidence_jpeg IS NOT NULL AS has_evidence,r.name AS rule_name,r.severity,d.name AS camera_name FROM ops.video_intelligence_incidents i LEFT JOIN ops.video_intelligence_rules r ON r.id=i.rule_id AND r.tenant_id=i.tenant_id AND r.context_id=i.context_id LEFT JOIN ops.devices d ON d.id=i.device_id AND d.tenant_id=i.tenant_id AND d.context_id=i.context_id WHERE i.tenant_id=$1 AND i.context_id=$2 AND i.condominium_id=$3 AND ($4::text IS NULL OR i.status=$4) ORDER BY i.observed_at DESC LIMIT 200",[session.tenantId,session.contextId,condominiumId,state||null]));send(res,200,{items:result.rows},correlationId);return true;
+      const deviceId=url.searchParams.get('deviceId');if(deviceId&&!safeUuid(deviceId))fail(400,'VALIDATION_ERROR','Câmera inválida');
+      const severity=url.searchParams.get('severity');if(severity&&!['low','medium','high','critical'].includes(severity))fail(400,'VALIDATION_ERROR','Severidade inválida');
+      const beforeRaw=url.searchParams.get('before');let before=null;if(beforeRaw){before=new Date(beforeRaw);if(Number.isNaN(before.getTime()))fail(400,'VALIDATION_ERROR','Cursor inválido');}
+      const limit=Math.min(200,Math.max(1,Number(url.searchParams.get('limit'))||50));
+      const result=await withTenant(session,c=>c.query("SELECT i.id,i.rule_id,i.device_id,i.kind,i.subject_type,i.confidence,i.observed_at,i.received_at,i.status,i.acknowledged_at,i.resolved_at,i.note,i.metadata,i.evidence_jpeg IS NOT NULL AS has_evidence,r.name AS rule_name,COALESCE(r.severity,'medium') AS severity,d.name AS camera_name FROM ops.video_intelligence_incidents i LEFT JOIN ops.video_intelligence_rules r ON r.id=i.rule_id AND r.tenant_id=i.tenant_id AND r.context_id=i.context_id LEFT JOIN ops.devices d ON d.id=i.device_id AND d.tenant_id=i.tenant_id AND d.context_id=i.context_id WHERE i.tenant_id=$1 AND i.context_id=$2 AND i.condominium_id=$3 AND ($4::text IS NULL OR i.status=$4) AND ($5::uuid IS NULL OR i.device_id=$5) AND ($6::text IS NULL OR COALESCE(r.severity,'medium')=$6) AND ($7::timestamptz IS NULL OR i.observed_at<$7) ORDER BY i.observed_at DESC LIMIT $8",[session.tenantId,session.contextId,condominiumId,state||null,deviceId||null,severity||null,before,limit]));
+      const nextCursor=result.rows.length===limit?result.rows[result.rows.length-1].observed_at:null;
+      send(res,200,{items:result.rows,nextCursor},correlationId);return true;
     }
-    if(['acknowledge','resolve'].includes(action)&&req.method==='POST'&&itemId){
+    if(itemId==='bulk'&&['acknowledge','resolve'].includes(action)&&req.method==='POST'){
+      if(!['owner','admin','operator'].includes(session.role))fail(403,'VIDEO_QUEUE_OPERATOR_REQUIRED','Seu perfil não pode tratar ocorrências.');
+      sameOrigin(req);const body=await readJson(req);
+      const ids=Array.isArray(body.ids)?[...new Set(body.ids)]:[];
+      if(!ids.length||ids.length>200||ids.some(id=>typeof id!=='string'||!safeUuid(id)))fail(400,'VALIDATION_ERROR','Lista de ocorrências inválida.');
+      const note=text(body.note||null,'Observação',1000,false);
+      const isResolve=action==='resolve';
+      const result=await withTenant(session,async c=>{const updated=await c.query(`UPDATE ops.video_intelligence_incidents SET status=$5,acknowledged_at=CASE WHEN $5 IN ('acknowledged','resolved') THEN COALESCE(acknowledged_at,now()) ELSE acknowledged_at END,acknowledged_by=CASE WHEN $5 IN ('acknowledged','resolved') THEN COALESCE(acknowledged_by,$6) ELSE acknowledged_by END,resolved_at=CASE WHEN $5='resolved' THEN now() ELSE resolved_at END,resolved_by=CASE WHEN $5='resolved' THEN $6 ELSE resolved_by END,note=COALESCE($7,note) WHERE id=ANY($1::uuid[]) AND tenant_id=$2 AND context_id=$3 AND condominium_id=$4 AND status<>'resolved' RETURNING id`,[ids,session.tenantId,session.contextId,condominiumId,isResolve?'resolved':'acknowledged',session.userId,note]);await audit(c,session,isResolve?'video.incident.bulk_resolved':'video.incident.bulk_acknowledged','VideoIntelligenceIncident',null,correlationId,{count:updated.rowCount,ids:updated.rows.map(r=>r.id)});return {updated:updated.rowCount};});
+      send(res,200,result,correlationId);return true;
+    }
+    if(['acknowledge','resolve'].includes(action)&&req.method==='POST'&&itemId&&itemId!=='bulk'){
       if(!['owner','admin','operator'].includes(session.role))fail(403,'VIDEO_QUEUE_OPERATOR_REQUIRED','Seu perfil não pode tratar ocorrências.');
       sameOrigin(req);const body=await readJson(req);const note=text(body.note||null,'Observação',1000,false);
       const isResolve=action==='resolve';
