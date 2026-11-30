@@ -1546,6 +1546,12 @@ async function managerOverviewHandler(req,res,url,session,correlationId){
   await withTenant(session,async c=>{await c.query("UPDATE community.manager_open_attempts SET state=$1,completed_at=now() WHERE id=$2 AND tenant_id=$3 AND context_id=$4 AND state='pending'",[state,prepared.id,session.tenantId,session.contextId]);await audit(c,session,'manager.opening.result','CommunityAccessPoint',pointId,correlationId,{attemptId:prepared.id,state});});
   send(res,200,{attemptId:prepared.id,state},correlationId);return true;
  }
+ if(pathName==='/v1/manager/video-incidents'){
+  if(req.method!=='GET')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
+  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit'))||40));
+  const result=await withTenant(session,c=>c.query(`SELECT i.id,i.rule_id,i.device_id,i.kind,i.subject_type,i.confidence,i.observed_at,i.status,COALESCE((i.metadata->>'occurrenceCount')::int,1) AS occurrence_count,i.evidence_jpeg IS NOT NULL AS has_evidence,r.name AS rule_name,COALESCE(r.severity,'medium') AS severity,d.name AS camera_name FROM ops.video_intelligence_incidents i LEFT JOIN ops.video_intelligence_rules r ON r.id=i.rule_id AND r.tenant_id=i.tenant_id AND r.context_id=i.context_id LEFT JOIN ops.devices d ON d.id=i.device_id AND d.tenant_id=i.tenant_id AND d.context_id=i.context_id WHERE i.tenant_id=$1 AND i.context_id=$2 ORDER BY i.observed_at DESC LIMIT $3`,[session.tenantId,session.contextId,limit]));
+  send(res,200,{items:result.rows},correlationId);return true;
+ }
  if(pathName==='/v1/manager/overview'){
   if(req.method!=='GET')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
   const [wall,summary,facialEvents,reservations,visitors,openings,accessTrend]=await Promise.all([
