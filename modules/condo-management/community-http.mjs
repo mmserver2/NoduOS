@@ -170,10 +170,41 @@ export function communityManagerHandler({withTenant,readJson,send,fail,idempoten
    requireCommunityManager(session);
    if(req.method==='DELETE'){
     await requireCommunityEntitlement(session,'access-points',true);sameOrigin(req);
-    const pointId=pointUpdate[1];let removed;
-    try{removed=await withTenant(session,async c=>{const p=(await c.query(`DELETE FROM community.access_points WHERE id=$1 AND tenant_id=$2 AND context_id=$3 RETURNING name`,[pointId,session.tenantId,session.contextId])).rows[0];if(!p)fail(404,'NOT_FOUND','Passagem não encontrada.');return p;});}
-    catch(error){if(error.code==='23503')fail(409,'ACCESS_POINT_IN_USE','Esta passagem tem histórico ou permissões vinculadas. Remova-os antes de apagar.');throw error;}
-    await withTenant(session,c=>audit(c,session,'community.access_point.deleted','CommunityAccessPoint',pointId,correlationId,{name:removed.name}));
+    const pointId=pointUpdate[1],body=await readJson(req).catch(()=>({})),force=body?.force===true;
+    let removed;
+    try{
+     removed=await withTenant(session,async c=>{
+      if(force){
+       await c.query(`DELETE FROM community.access_authorizations WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3`,[pointId,session.tenantId,session.contextId]);
+       await c.query(`DELETE FROM community.location_access_points WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3`,[pointId,session.tenantId,session.contextId]);
+       await c.query(`DELETE FROM community.manager_open_attempts WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3`,[pointId,session.tenantId,session.contextId]);
+       await c.query(`DELETE FROM community.remote_open_attempts WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3`,[pointId,session.tenantId,session.contextId]);
+       await c.query(`DELETE FROM community.policies WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3`,[pointId,session.tenantId,session.contextId]);
+      }
+      const p=(await c.query(`DELETE FROM community.access_points WHERE id=$1 AND tenant_id=$2 AND context_id=$3 RETURNING name`,[pointId,session.tenantId,session.contextId])).rows[0];
+      if(!p)fail(404,'NOT_FOUND','Passagem não encontrada.');
+      return p;
+     });
+    }catch(error){
+     if(error.code==='23503'){
+      const counts=await withTenant(session,async c=>(await c.query(`SELECT
+        (SELECT count(*) FROM community.manager_open_attempts WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3) AS open_attempts,
+        (SELECT count(*) FROM community.remote_open_attempts WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3) AS remote_attempts,
+        (SELECT count(*) FROM community.access_authorizations WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3) AS authorizations,
+        (SELECT count(*) FROM community.policies WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3) AS policies,
+        (SELECT count(*) FROM community.location_access_points WHERE access_point_id=$1 AND tenant_id=$2 AND context_id=$3) AS location_links
+       `,[pointId,session.tenantId,session.contextId])).rows[0]);
+      const parts=[];
+      if(Number(counts.open_attempts))parts.push(`${counts.open_attempts} tentativa(s) de abertura`);
+      if(Number(counts.remote_attempts))parts.push(`${counts.remote_attempts} tentativa(s) remota(s)`);
+      if(Number(counts.authorizations))parts.push(`${counts.authorizations} autorização(ões)`);
+      if(Number(counts.policies))parts.push(`${counts.policies} política(s) de permissão`);
+      if(Number(counts.location_links))parts.push(`${counts.location_links} vínculo(s) de espaço`);
+      fail(409,'ACCESS_POINT_IN_USE',`Esta passagem tem ${parts.join(', ')||'histórico'} vinculado. Apagar tudo junto com a passagem?`);
+     }
+     throw error;
+    }
+    await withTenant(session,c=>audit(c,session,force?'community.access_point.force_deleted':'community.access_point.deleted','CommunityAccessPoint',pointId,correlationId,{name:removed.name,force}));
     send(res,200,{removed:true},correlationId);return true;
    }
    if(req.method!=='PATCH')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
