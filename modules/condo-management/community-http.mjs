@@ -158,6 +158,11 @@ export function communityManagerHandler({withTenant,readJson,send,fail,idempoten
   if(!rule.rowCount||!notified.rowCount)fail(409,'AUTOMATION_TEST_REQUIRED','Aguarde um disparo de teste bem-sucedido e confirme que a regra está habilitada antes de ativar.');
  }
 }return c.query(`UPDATE community.video_access_automations SET status=$1,activated_by=CASE WHEN $1='active' THEN $2 ELSE activated_by END,updated_at=now() WHERE id=$3 AND tenant_id=$4 AND context_id=$5 RETURNING *`,[status,session.userId,a.id,session.tenantId,session.contextId]);});await withTenant(session,c=>audit(c,session,'video.access_automation.status_changed','VideoAccessAutomation',automationItem[1],correlationId,{status}));send(res,200,item.rows[0],correlationId);return true;}
+   if(req.method==='DELETE'&&automationItem){
+    const removed=await withTenant(session,async c=>{const a=(await c.query(`DELETE FROM community.video_access_automations WHERE id=$1 AND tenant_id=$2 AND context_id=$3 RETURNING name,status,trigger_type,action_type`,[automationItem[1],session.tenantId,session.contextId])).rows[0];if(!a)fail(404,'NOT_FOUND','Automação não encontrada.');return a;});
+    await withTenant(session,c=>audit(c,session,'video.access_automation.deleted','VideoAccessAutomation',automationItem[1],correlationId,{name:removed.name,status:removed.status,triggerType:removed.trigger_type,actionType:removed.action_type}));
+    send(res,200,{removed:true},correlationId);return true;
+   }
    fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
   }
   const pointUpdate=url.pathname.match(/^\/v1\/community\/access-points\/([0-9a-f-]{36})$/i);
