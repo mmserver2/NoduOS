@@ -168,6 +168,14 @@ export function communityManagerHandler({withTenant,readJson,send,fail,idempoten
   const pointUpdate=url.pathname.match(/^\/v1\/community\/access-points\/([0-9a-f-]{36})$/i);
   if(pointUpdate){
    requireCommunityManager(session);
+   if(req.method==='DELETE'){
+    await requireCommunityEntitlement(session,'access-points',true);sameOrigin(req);
+    const pointId=pointUpdate[1];let removed;
+    try{removed=await withTenant(session,async c=>{const p=(await c.query(`DELETE FROM community.access_points WHERE id=$1 AND tenant_id=$2 AND context_id=$3 RETURNING name`,[pointId,session.tenantId,session.contextId])).rows[0];if(!p)fail(404,'NOT_FOUND','Passagem não encontrada.');return p;});}
+    catch(error){if(error.code==='23503')fail(409,'ACCESS_POINT_IN_USE','Esta passagem tem histórico ou permissões vinculadas. Remova-os antes de apagar.');throw error;}
+    await withTenant(session,c=>audit(c,session,'community.access_point.deleted','CommunityAccessPoint',pointId,correlationId,{name:removed.name}));
+    send(res,200,{removed:true},correlationId);return true;
+   }
    if(req.method!=='PATCH')fail(405,'METHOD_NOT_ALLOWED','Método não permitido.');
    await requireCommunityEntitlement(session,'access-points',true);sameOrigin(req);
    const input=await readJson(req),pointId=pointUpdate[1];
