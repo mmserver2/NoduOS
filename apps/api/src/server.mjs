@@ -1197,18 +1197,41 @@ async function evaluateLprAccessAutomations(session,event,correlationId){
 }
 
 async function evaluateRuleTriggeredAutomations(session,incident,correlationId){
- const automations=await withTenant(session,c=>c.query(`SELECT id,name,status,min_confidence,cooldown_seconds FROM community.video_access_automations WHERE tenant_id=$1 AND context_id=$2 AND condominium_id=$3 AND camera_device_id=$4 AND trigger_type=$5 AND action_type='notify' AND status IN ('test','active') ORDER BY created_at`,[session.tenantId,session.contextId,session.condominiumId,incident.deviceId,incident.kind]));
+ const automations=await withTenant(session,c=>c.query(`SELECT a.id,a.name,a.status,a.min_confidence,a.cooldown_seconds,a.action_type,a.access_point_id,p.status AS point_status,p.opening_enabled,p.door_number,p.mip_device_address,p.device_id,d.profile_id,d.integration_protocol,d.api_scheme,d.api_port,d.ip_address FROM community.video_access_automations a LEFT JOIN community.access_points p ON p.id=a.access_point_id AND p.tenant_id=a.tenant_id AND p.context_id=a.context_id LEFT JOIN ops.devices d ON d.id=p.device_id AND d.tenant_id=p.tenant_id AND d.context_id=p.context_id WHERE a.tenant_id=$1 AND a.context_id=$2 AND a.condominium_id=$3 AND a.camera_device_id=$4 AND a.trigger_type=$5 AND a.action_type IN ('notify','door-control') AND a.status IN ('test','active') ORDER BY a.created_at`,[session.tenantId,session.contextId,session.condominiumId,incident.deviceId,incident.kind]));
  for(const a of automations.rows){
   if(incident.confidence!=null&&Number(incident.confidence)<Number(a.min_confidence))continue;
-  await withTenant(session,async c=>{
+  if(a.action_type==='notify'){
+   await withTenant(session,async c=>{
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`${session.tenantId}:${session.contextId}:${a.id}:${incident.id}`]);
+    const cooldown=await c.query(`SELECT 1 FROM community.video_rule_automation_runs WHERE tenant_id=$1 AND context_id=$2 AND automation_id=$3 AND state='notified' AND created_at>now()-($4::int * interval '1 second') LIMIT 1`,[session.tenantId,session.contextId,a.id,a.cooldown_seconds]);
+    const state=cooldown.rowCount?'failed':'notified';
+    const detail=cooldown.rowCount?'Automação disparou recentemente; intervalo de proteção aplicado.':(a.status==='test'?'Modo de teste: notificação enviada apenas para validação.':'Notificação enviada.');
+    const inserted=await c.query(`INSERT INTO community.video_rule_automation_runs(tenant_id,context_id,automation_id,incident_id,rule_id,kind,confidence,state,detail) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(tenant_id,context_id,automation_id,incident_id) DO NOTHING RETURNING id`,[session.tenantId,session.contextId,a.id,incident.id,incident.ruleId,incident.kind,incident.confidence,state,detail]);
+    if(inserted.rowCount)await audit(c,session,'video.rule_automation.evaluated','VideoAccessAutomation',a.id,correlationId,{runId:inserted.rows[0].id,incidentId:incident.id,state});
+    if(inserted.rowCount&&state==='notified')await storeAlert(c,session,{type:'video.automation.notify',severity:'medium',title:a.name,detail:'Acionado pela câmera; regra: '+incident.kind,sourceKey:'automation:'+a.id+':'+incident.id,targetType:'video',targetId:incident.id,condominiumId:session.condominiumId,occurredAt:incident.observedAt});
+   });
+   continue;
+  }
+  // action_type==='door-control': aciona uma saida fisica direto, sem checagem de identidade
+  // (diferente do LPR, que so abre apos casar com um veiculo cadastrado). O modo de teste nunca
+  // chega a acionar o equipamento de verdade — so prova que acionaria (state='test_match').
+  const profile=deviceProfileById(a.profile_id);
+  const ready=a.point_status==='active'&&a.opening_enabled&&profile?.status==='ready'&&profile.features?.includes('door-control');
+  const prepared=await withTenant(session,async c=>{
    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`${session.tenantId}:${session.contextId}:${a.id}:${incident.id}`]);
-   const cooldown=await c.query(`SELECT 1 FROM community.video_rule_automation_runs WHERE tenant_id=$1 AND context_id=$2 AND automation_id=$3 AND state='notified' AND created_at>now()-($4::int * interval '1 second') LIMIT 1`,[session.tenantId,session.contextId,a.id,a.cooldown_seconds]);
-   const state=cooldown.rowCount?'failed':'notified';
-   const detail=cooldown.rowCount?'Automação disparou recentemente; intervalo de proteção aplicado.':(a.status==='test'?'Modo de teste: notificação enviada apenas para validação.':'Notificação enviada.');
-   const inserted=await c.query(`INSERT INTO community.video_rule_automation_runs(tenant_id,context_id,automation_id,incident_id,rule_id,kind,confidence,state,detail) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(tenant_id,context_id,automation_id,incident_id) DO NOTHING RETURNING id`,[session.tenantId,session.contextId,a.id,incident.id,incident.ruleId,incident.kind,incident.confidence,state,detail]);
+   const cooldown=await c.query(`SELECT 1 FROM community.video_rule_automation_runs WHERE tenant_id=$1 AND context_id=$2 AND automation_id=$3 AND state IN ('accepted','test_match') AND created_at>now()-($4::int * interval '1 second') LIMIT 1`,[session.tenantId,session.contextId,a.id,a.cooldown_seconds]);
+   let state,detail;
+   if(cooldown.rowCount){state='failed';detail='Automação disparou recentemente; intervalo de proteção aplicado.';}
+   else if(!ready){state='failed';detail='Passagem, permissão ou equipamento indisponível; acionamento bloqueado.';}
+   else if(a.status==='test'){state='test_match';detail='Modo de teste: aqui acionaria a saída, mas não foi comandada.';}
+   else{state='pending';detail='Comandando equipamento…';}
+   const inserted=await c.query(`INSERT INTO community.video_rule_automation_runs(tenant_id,context_id,automation_id,incident_id,rule_id,kind,confidence,state,detail,controller_device_id,output_number) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(tenant_id,context_id,automation_id,incident_id) DO NOTHING RETURNING id`,[session.tenantId,session.contextId,a.id,incident.id,incident.ruleId,incident.kind,incident.confidence,state,detail,a.device_id,a.door_number]);
    if(inserted.rowCount)await audit(c,session,'video.rule_automation.evaluated','VideoAccessAutomation',a.id,correlationId,{runId:inserted.rows[0].id,incidentId:incident.id,state});
-   if(inserted.rowCount&&state==='notified')await storeAlert(c,session,{type:'video.automation.notify',severity:'medium',title:a.name,detail:'Acionado pela câmera; regra: '+incident.kind,sourceKey:'automation:'+a.id+':'+incident.id,targetType:'video',targetId:incident.id,condominiumId:session.condominiumId,occurredAt:incident.observedAt});
+   return inserted.rows[0]?{id:inserted.rows[0].id,state}:null;
   });
+  if(!prepared||prepared.state!=='pending')continue;
+  let outcome=await hikvisionRemoteOpen(a,session),attempts=1;if(outcome==='rejected'){outcome=await hikvisionRemoteOpen(a,session);attempts=2;}
+  await withTenant(session,async c=>{await c.query(`UPDATE community.video_rule_automation_runs SET state=$1,attempt_count=$2,detail=$3 WHERE id=$4 AND tenant_id=$5 AND context_id=$6`,[outcome,attempts,outcome==='accepted'?'Comando aceito pelo equipamento; abertura física não confirmada.':outcome==='rejected'?'Equipamento rejeitou duas tentativas.':'Resposta incerta; não houve nova tentativa.',prepared.id,session.tenantId,session.contextId]);await audit(c,session,'video.rule_automation.result','VideoAccessAutomation',a.id,correlationId,{runId:prepared.id,incidentId:incident.id,state:outcome,attempts});});
  }
 }
 
