@@ -50,9 +50,17 @@ export function validateVideoRule(input){
     normalized.minMotionPercent=minMotionPercent;
   }
   if(body.type==='line_crossing'){
-    normalized.line=points(configuration.line,'Linha',2);
-    if(configuration.direction!==undefined&& !['both','a_to_b','b_to_a'].includes(configuration.direction))throw new Error('Direção inválida');
-    normalized.direction=configuration.direction||'both';
+    // Accepts the current multi-line shape and the original single-line shape
+    // (configuration.line/.direction) so older callers/data keep working.
+    const rawLines=Array.isArray(configuration.lines)?configuration.lines:(configuration.line!==undefined?[{line:configuration.line,direction:configuration.direction}]:null);
+    if(!rawLines||!rawLines.length||rawLines.length>8)throw new Error('Linhas de cruzamento inválidas');
+    normalized.lines=rawLines.map(entry=>{
+      const item=object(entry,'Linha');
+      const line=points(item.line,'Linha',2);
+      if(line.length!==2)throw new Error('Linha inválida');
+      if(item.direction!==undefined&&!['both','a_to_b','b_to_a'].includes(item.direction))throw new Error('Direção inválida');
+      return {line,direction:item.direction||'both'};
+    });
   }
   if(body.type==='loitering'){
     const dwellSeconds=Number(configuration.dwellSeconds);
