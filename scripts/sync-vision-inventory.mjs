@@ -18,6 +18,8 @@ const mediaHeaders=()=>({authorization:`Basic ${Buffer.from(`${mediaUsername}:${
 const sql=`BEGIN READ ONLY; SELECT coalesce(json_agg(s),'[]'::json) FROM (
  SELECT d.id,d.tenant_id,d.context_id,d.condominium_id,d.name,d.kind,
  host(d.ip_address) AS ip_address,d.api_scheme,d.api_port,d.profile_id,d.integration_state,
+ (EXISTS(SELECT 1 FROM ops.video_lpr_selection s WHERE s.tenant_id=d.tenant_id AND s.context_id=d.context_id AND s.condominium_id=d.condominium_id AND s.device_id=d.id AND s.selected)
+  OR EXISTS(SELECT 1 FROM ops.video_intelligence_rules r WHERE r.tenant_id=d.tenant_id AND r.context_id=d.context_id AND r.condominium_id=d.condominium_id AND r.device_id=d.id AND r.enabled)) AS lpr_needed,
  t.id AS tunnel_id,t.status AS tunnel_status,t.remote_subnet,t.virtual_subnet,t.routing_mode,t.client_tunnel_address
  FROM ops.devices d JOIN core.tenants tenant ON tenant.id=d.tenant_id AND tenant.status='active'
  JOIN core.contexts context ON context.id=d.context_id AND context.tenant_id=d.tenant_id AND context.status='active'
@@ -29,7 +31,7 @@ const sql=`BEGIN READ ONLY; SELECT coalesce(json_agg(s),'[]'::json) FROM (
 const raw=execFileSync('/usr/sbin/runuser',['-u','postgres','--','/usr/bin/psql','-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-d','noduos','-c',sql],{encoding:'utf8',timeout:10000,maxBuffer:2097152});
 const rows=JSON.parse(raw.trim());
 const tcp=(host,port)=>new Promise(resolve=>{const s=net.createConnection({host,port});let finished=false;const done=v=>{if(finished)return;finished=true;s.destroy();resolve(v);};s.setTimeout(1800);s.once('connect',()=>done(true));s.once('error',()=>done(false));s.once('timeout',()=>done(false));});
-const desired=[],pending=[];
+const desired=[],pending=[],lprDesired=[];
 for(const row of rows){
  try{
   const item=registeredCamera(row,await decryptDeviceSecret(row.id),mediaHost);
@@ -38,10 +40,11 @@ for(const row of rows){
   if(route?.dev!==(process.env.WIREGUARD_SERVER_INTERFACE_NAME||'wg0'))throw new Error('WRONG_TUNNEL_ROUTE');
   item.public.available=await tcp(item.address,item.port);
   desired.push(item);
+  if(row.lpr_needed)lprDesired.push(item);
  }catch(error){pending.push({id:row.id,reason:['CREDENTIALS_REQUIRED','WRONG_TUNNEL_ROUTE'].includes(error.message)?error.message:'CAMERA_CONFIGURATION_PENDING'});}
 }
 if(dryRun){console.log(JSON.stringify({checkOnly:true,registered:rows.length,eligible:desired.length,reachable:desired.filter(x=>x.public.available).length,pending:pending.length}));process.exit(0);}
-const previous=JSON.parse(await readFile(directory+'/state.json','utf8').catch(()=>'{"managed":[],"sources":{}}'));
+const previous=JSON.parse(await readFile(directory+'/state.json','utf8').catch(()=>'{"managed":[],"sources":{},"managedLpr":[]}'));
 const yaml=JSON.parse(execFileSync('/usr/bin/python3',['-c','import yaml,json,sys; print(json.dumps(yaml.safe_load(open(sys.argv[1]))))',configPath],{encoding:'utf8',timeout:3000}));
 yaml.streams||={};
 const existingResponse=await fetch('http://127.0.0.1:1984/api/streams',{headers:mediaHeaders(),signal:AbortSignal.timeout(5000)});
@@ -73,6 +76,34 @@ for(const alias of owned){
  if(!response.ok&&response.status!==404)throw new Error('MEDIA_REMOVAL_FAILED');
  delete yaml.streams[alias];
 }
+// Mirror cameras that video-intelligence/LPR rules actually use into the
+// agent-facing go2rtc (separate instance from the Frigate-facing one above;
+// no auth configured, local-only). A camera selected for video-intelligence
+// never gets real frames without this — previously a manual, per-camera fix
+// (see memory: nodeos-plataforma-automatizar). Only fills in cameras with NO
+// registration at all: an existing entry may be hand-curated with failover
+// sources go2rtc supports and this script's single-source view can't express,
+// so it is never touched. Best-effort: a hiccup here must never fail the
+// Frigate sync this script primarily exists for.
+const lprBase='http://127.0.0.1:19841',lprManaged=new Set(previous.managedLpr||[]),nextManagedLpr=[];
+try{
+ const lprExistingResponse=await fetch(lprBase+'/api/streams',{signal:AbortSignal.timeout(5000)});
+ if(lprExistingResponse.ok){
+  const lprExisting=await lprExistingResponse.json();
+  for(const item of lprDesired.flatMap(camera=>camera.low?[camera,camera.low]:[camera])){
+   if(lprExisting[item.alias])continue;
+   const url=new URL(lprBase+'/api/streams');url.searchParams.set('name',item.alias);url.searchParams.set('src',item.source);
+   const response=await fetch(url,{method:'PUT',signal:AbortSignal.timeout(10000)}).catch(()=>null);
+   if(response?.ok)nextManagedLpr.push(item.alias);
+  }
+  const lprNeededIds=new Set(lprDesired.map(camera=>camera.public.id.replaceAll('-','')));
+  for(const alias of lprManaged){
+   if(nextManagedLpr.includes(alias)||lprNeededIds.has(alias.replace(/^vision_(?:cam|low)_/,'')))continue;
+   const url=new URL(lprBase+'/api/streams');url.searchParams.set('src',alias);
+   await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)}).catch(()=>{});
+  }
+ }
+}catch{/* LPR relay unavailable this cycle; retried automatically next run. */}
 await mkdir(directory,{recursive:true,mode:0o750});
 const atomic=async(path,data,mode=0o600)=>{await writeFile(path+'.next',data,{mode});await chmod(path+'.next',mode);await rename(path+'.next',path);};
 // go2rtc persists its own PUT/DELETE updates. Do not rewrite a stale snapshot
@@ -82,7 +113,7 @@ const cameras=desired.map(x=>x.public);
 for(const camera of last.cameras||[])if(registeredIds.has(camera.id.replaceAll('-',''))&&!cameras.some(c=>c.id===camera.id))cameras.push({...camera,available:false});
 const manifest=inventory(cameras);manifest.pending=pending;
 manifest.generation=createHash('sha256').update(JSON.stringify(cameras.map(({available,...c})=>c))).digest('hex');
-await atomic(directory+'/state.json',JSON.stringify({managed:nextManaged,sources:nextSources}));
+await atomic(directory+'/state.json',JSON.stringify({managed:nextManaged,sources:nextSources,managedLpr:nextManagedLpr}));
 await atomic(directory+'/inventory.json',JSON.stringify(manifest)+'\n',0o640);
 const gid=Number(execFileSync('getent',['group','nodeos-vision'],{encoding:'utf8'}).split(':')[2]);
 await chown(directory+'/inventory.json',0,gid);
